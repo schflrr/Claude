@@ -217,6 +217,13 @@ The studio's Campaign rules page is the source of truth. Re-check the live brief
 - Hashtag `#TJR`. Related-niche account (a gaming account posting trading clips risks rejection). No negativity, no logos, no repetitive or non-matching thumbnails, no hate farming, 30-minute submit.
 - Owner direction: trading psychology, discipline, emotional trading, mistakes, lifestyle; black/white/gold with a little green; fewer comedy SFX. Never invent profits, promise returns or misstate performance.
 
+**Social Media Justice (Reach, Content Rewards cc01471a)** (read from reachclipping.com/SocialMediaJustice, its example-footage doc and the Content Rewards page, 2026-12-02)
+- Status: live (launched about 3 weeks ago), $4,753 of $20,833 spent ($16,080 left), 38 clippers. $3 per 1K on TikTok, Instagram and YouTube; $15 min / $300 max; 5,000-view MVR. 3 reference files and 1 content rule are visible only after joining.
+- Source: AJ's Social Media Justice podcast (YouTube 6uSskUaDL90; also Drive file 1tTq5MTsNm76ek5ftbi9QbNZkCd30NMcZ), or any footage that clearly shows social media addiction's impact on young people. The page also suggests movie/TV/cartoon scenes and other YouTube videos, but those are third-party copyrighted: use AJ's podcast unless the owner supplies footage he has rights to.
+- **The account bio must carry socialmediajusticereview.com.** (TikTok only allows a bio link on business accounts or 1,000+ followers.)
+- Hashtag `#SocialMediaJustice`. Must convey the campaign message; suitable for a young audience. No shaming or mocking people who struggle with addiction; no self-harm; no hate farming, rage bait or drama framing. No logos. No duplicate URL submissions. English, 50% USA/CA/AU/UK/NZ audience. Any account niche is allowed.
+- Owner direction: documentary style, subtle sound design (no comedy SFX), accurate subtitles, no exaggerated science, no out-of-context lines. We have no licensed B-roll library; B-roll only from the podcast itself or footage the owner licenses.
+
 **All campaigns**
 - English text only.
 - No AI-generated footage, voices or reactions.
