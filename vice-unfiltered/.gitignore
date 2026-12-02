@@ -17,3 +17,6 @@ BATCH_TRACKER.csv
 studio/
 HANDOFF_START_HERE.md
 __pycache__/
+
+# Owner's new-streamer prompt (kept with the other brand specs)
+NEW_STREAMER_PROMPT.md

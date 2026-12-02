@@ -32,9 +32,28 @@ assets/      tools/
 5. **Render**: FFmpeg segments are concatenated, and the export goes to `exports/`.
 6. **QC**: `tools/qc.py` runs, plus a visual check of every insert, transition, freeze and the final frame.
 7. **Thumbnail**: real frame cutouts plus a programmatic type layer, saved to `thumbnails/`.
-8. **Deliver**: the package goes to `deliverables/<batch>/`, a tracker row is added, and the files are sent in the chat.
+8. **Deliver**: the package goes to `deliverables/<batch>/` (MP4, thumbnail or prompt + refs, source URL + timestamps, titles, captions, viral score, compliance checklist, recommended platform), a tracker row is added, and the files are sent in the chat.
 
 ## Owner decisions (newest first)
+
+**2026-12-02: New-streamer workflow (owner's ChatGPT master prompt, merged)**
+The full prompt is saved locally as `NEW_STREAMER_PROMPT.md` (not in git). It adds steps and deliverables; it does **not** replace any earlier decision below. Where the two disagree, the earlier owner decision wins.
+- **Before any edit for a new streamer:** read the live campaign brief, confirm it is still taking clips (and on which platforms), and check the remaining budget. Never invent a requirement, rate or timestamp. If the brief, footage or a reference file is missing or restricted, flag it before production.
+- **Footage:** only authorized sources named in the brief (official VODs/videos posted after the campaign went live). Record the exact source URL and start/end timestamps for every clip.
+- **Moment scan:** list candidate moments with exact timestamps and a **viral score from 1 to 100**, ranked; edit the strongest first. Same scan method as Ben/Foltyn (transcript + loudness + frames), with frames checked before claiming what happens.
+- **Length:** aim for 20–45 s unless the brief says otherwise. A naturally short moment (e.g. Foltyn 07 Gator, 12 s) stays short rather than padded.
+- **Hook in the first 1–2 s;** cut dead air; strategic zooms on real face reactions.
+- **Subtitles:** the prompt's "animated subtitles" means our approved style here: key lines only, white rounded box, no outlines, no pop animation, never touching other on-screen text (decisions of 2026-11-27 and 2026-11-23 stand).
+- **Emoji:** only inside the caption box text. Still no emoji sticker pops in the video (2026-11-23 stands).
+- **Slurs:** cut or quack-censored, never kept, even if the creator allows it. `really-clean.mp3` ("Really?" alone, quack removed) is available for the bruh/kid beat.
+- **SFX:** at most about 3 per clip, varied across clips; nothing repetitive.
+- **Thumbnails:** the same three styles, rotated (Reaction Split, Comic Chaos, Dark Mystery), centre-3:4 safe zone. If a brief bans AI-generated content, check whether that covers thumbnails; if it does, build the thumbnail from real frames with `tools/thumbnail.py` instead of an image-model prompt.
+- **Per-clip deliverables (added to the posting pack and the studio card's notes):** final MP4, thumbnail (or prompt + reference frames), source URL + timestamps, 3+ titles, per-platform captions with the required tags/hashtags/disclosure, viral score, a campaign compliance checklist, and the recommended platform (e.g. TikTok only while a campaign has YouTube paused).
+- **QC adds:** spelling, required overlays/tags, safe zones and campaign eligibility, on top of `tools/qc.py` and the frame-by-frame check.
+- **Never post or submit anything.** The owner posts and submits (within 30 minutes of posting, to the right campaign).
+
+**2026-12-01**
+- **Steveeeyyy 02 Aura V11:** quack removed from the "Really?" beat at the owner's request (clean `really-clean.mp3`), unimpressed kid in place of bruh.jpg, full slow-voice line kept. The uncensored slur version was declined.
 
 **2026-11-27**
 - **Thumbnail prompts rotate the three styles** (Reaction Split = big reaction, Comic Chaos = chaotic/funny fail, Dark Mystery = discovery). Label each ChatGPT prompt with its style and don't repeat one style across a whole batch.
