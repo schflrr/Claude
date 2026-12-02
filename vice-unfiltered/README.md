@@ -36,6 +36,8 @@ assets/      tools/
 
 ## Owner decisions (newest first)
 
+**2026-12-02: Zoom fix.** `render_clip.py` zooms used to anchor to the top-left corner whatever `center` said (ffmpeg crop reads the pre-zoom size). Fixed: the offset now uses the zoom expression, so `center` works. Clips rendered before this date have top-left-anchored zooms.
+
 **2026-12-02: New-streamer workflow (owner's ChatGPT master prompt, merged)**
 The full prompt is saved locally as `NEW_STREAMER_PROMPT.md` (not in git). It adds steps and deliverables; it does **not** replace any earlier decision below. Where the two disagree, the earlier owner decision wins.
 - **Before any edit for a new streamer:** read the live campaign brief, confirm it is still taking clips (and on which platforms), and check the remaining budget. Never invent a requirement, rate or timestamp. If the brief, footage or a reference file is missing or restricted, flag it before production.

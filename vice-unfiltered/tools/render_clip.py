@@ -278,7 +278,9 @@ def zoom_filter(z, t0):
         e = f"clip((t-{a:.4f})/{r:.4f},0,1)*clip(({b:.4f}-t)/{r:.4f},0,1)"
         Z = f"(1+{S - 1:.4f}*({e})*({e})*(3-2*({e})))"
     return (f",scale=w='trunc({W}*{Z}/2)*2':h='trunc({H}*{Z}/2)*2':eval=frame,"
-            f"crop={W}:{H}:x='(iw-{W})*{cx}':y='(ih-{H})*{cy}'")
+            # crop's iw/ih are fixed when the filter is configured (the zoom starts at 1.0), so the
+            # offset is computed from the same zoom expression; otherwise every zoom anchors top-left
+            f"crop={W}:{H}:x='trunc(({W}*{Z}-{W})*{cx})':y='trunc(({H}*{Z}-{H})*{cy})'")
 
 
 # ---------------------------------------------------------------- main
