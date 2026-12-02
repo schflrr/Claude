@@ -1,0 +1,75 @@
+# Edit playbook: the owner's approved direction as defaults
+
+Read this before every edit, thumbnail or image job. It turns the owner's corrections and approvals into first-pass
+defaults, so he doesn't have to repeat notes. Priority order: **his current brief → campaign rules (README checklist) →
+this playbook → everything else.** When he approves a new version, add the reusable lesson here (newest lessons win).
+
+## How to work
+1. Before editing, find the closest approved clip (list below) and the notes that got it approved.
+2. Make the first pass with every default below that fits the moment.
+3. Before showing anything, review it against the brief and that reference, then ask: **"Based on his previous
+   corrections, what would he ask me to fix next?"** Fix it if the direction is clear. Ask one focused question only if
+   feedback truly conflicts or a missing reference would change the result.
+4. Deliver the finished file first, then a short summary. No breakdown unless asked.
+
+## Corrections he has given more than once (now defaults)
+- **Let the payoff land.** Hold the reaction/meme long enough. Crying Jordan was extended to ~4.3 s so the sad violin
+  plays out (Sack Count V6); the Dexter sting was told to "play out a little more" (Gator V6). Default: a payoff sound plays
+  to its natural end, and its picture holds until then.
+- **End on a button.** He added TV static after the closing meme on Gator V6, Aura and Sack Count V12. Default for
+  meme endings on no-campaign and comedy clips: meme still → static (0.4 s).
+- **Sync cutaways to what's on screen, not just the audio.** Peter Griffin landed while the counter still read 4 → moved
+  to after the on-screen number, then to count 8 and shortened to 1.0 s. Default: insert a cutaway right after the visual
+  cue appears, about 1 s long, and pick the bigger beat (later count) over the first one.
+- **Subtitles stay out of the way.** Never over the face, the action, game/stream text, the caption box or platform
+  controls (right-side buttons, bottom caption area). Gator subs moved up under the caption box; Aura subs at y≈0.80.
+  `render_clip.py` refuses overlaps with the caption box; also check burned-in text by eye.
+- **No partial labels.** Ben 01 cut "EVERY DEATH = DAB" to "ATH = DAB" and the facecam in half → re-cropped. Default: a
+  stream label or inset is either fully in frame or fully out. Never include chat (slurs, usernames).
+- **The caption box never covers a meme face.** Hide the overlay (`"to"`) when a meme insert starts (Gator V5/V6).
+- **Zooms land on the face.** Punch-ins centre on the streamer's face or the key object (zoom bug fixed 2026-12-02).
+- **Swears:** cut around them where possible. Game subtitles with swears get trimmed or blurred (Foltyn 08 starts
+  0.1 s later). Slurs are never audible, whatever the creator says; quack versions exist (`really-quack`,
+  `really-clean`, `really-n-quack` for no-campaign only; `surprise-mother-quack` for campaigns).
+
+## Approved moves (use when a similar moment comes up)
+| Move | When it fits | First approved on |
+|---|---|---|
+| Slow deep voice 0.625× (not 0.5×), pitch down | Deadpan/anticlimax line ("It was very clean", "I can't tell the difference") | Steve Aura, Ben 01/03, Gator |
+| Rising-pitch count (+1 tone per number, octave at the top, snap back for the punchline) | Streamer counts something up | Steve Sack Count |
+| Sad ending: dark grey freeze + oh-no-no-no laugh, fade to black | A real L at the end | Foltyn Robbery / First Drive |
+| Deal-with-it glasses + B&W freeze (+ Rizz) | A smug "I did it" right before it goes wrong | Emiru 01 |
+| Unimpressed / skeptical kid + "Really?" (+ static) | Someone says something ridiculous or contradictory | Gator, Aura, Emiru 04 |
+| Peter Griffin dunk + CapCut explosion (1 s) | A big score/hype beat mid-clip | Steve Sack Count |
+| Crying Jordan (team-jersey version when it's a team's L) + sad violin, held | Someone else's L (never the creator's) | Steve Sack Count |
+| COOKED dog | "We're cooked" / failed attempt | Foltyn 08, Steve 04 |
+| Surprise MF (clean `surprise-mother-quack` on campaigns) | Ambush, jump scare, twist; first frame of the surprise | (library, 2026-12-02) |
+| Friday "daaamn", WWE shocked fan, club kid, woodchuck, Dafoe (muted) | Hype or shock reactions; rotate, don't repeat in a batch | various |
+| Original music bed (`assets/USER_ADDED/music/`) at low level | Silent stretches that carry the visual (attempts, cards) | Steve 04, compilation |
+
+Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops. No outlined subtitles.
+
+## Captions, text and framing (phone first)
+- Hook caption box: white rounded TikTok box, black Montserrat, true and named (creator first). Over 20 s → first 5 s only.
+- Subtitles: key lines only, verified by two transcription models; skip any line they disagree on.
+- Check every first pass at phone size: no duplicate text (our subtitle + the stream's own text), no awkward crops, audio
+  hits on the right frame, the last frame is the intended one (exact base end, no flash).
+
+## Thumbnails
+- Styles by name: **Reaction Split** (a big reaction is the hook), **Comic Chaos** (chaotic fail/panic), **Dark Mystery**
+  (discovery/reveal). Pick by what makes this moment clickable, rotate across a batch, label each prompt with its style.
+- Face, headline and key action inside the centre 3:4 (TikTok grid). Headline readable at phone size, spelled exactly.
+- Truth check: the arrow/object must be the thing the headline is about (the Crocodon cover pointed at a scorpion).
+- Reach campaigns (no-AI rule): offer a real-frame cover as the safe option alongside any ChatGPT prompt.
+
+## Targeted image edits
+Change only what was asked. Preserve likeness, expression, pose, lighting, background and framing. Match new elements
+to the original fabric folds, perspective and shadows (Seahawks #12 jersey on Crying Jordan is the reference). If a
+convincing edit needs an image model, give him a ChatGPT edit prompt plus the exact source image instead of a sticker-
+like composite.
+
+## Approved references (closest match first)
+- Comedy gaming (Fortnite/GTA): Emiru 01 Monster Chase V4, Foltyn 07 Gator V6, Foltyn 08 Reload V2.
+- Reaction/sports: Steveeeyyy 03 Sack Count V12, Steveeeyyy 02 Aura V11.
+- Sponsor (Puffco): Ben 01 First Dab V5, Ben 03 How Many Deaths V6.
+- Sad ending: Foltyn 01 Robbery V11, Foltyn 02 First Drive V9.
