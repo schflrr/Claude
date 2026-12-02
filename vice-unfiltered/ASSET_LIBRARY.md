@@ -21,6 +21,7 @@ tone: no comedy SFX or meme inserts at all.
 | `…/Gay_Meme.mp3` | 5.5 s | Not used: easy to read as mocking; avoid | ❌ |
 | `…/mac-quack.mp3` | 1.2 s | Bleep for a swear; quack punchline | ✅ |
 | `USER_ADDED/sfx/oh-no-no-no-laugh.mp3` | 10.9 s | An L about to happen or its payoff; sad grey freeze ending | ✅ |
+| `USER_ADDED/sfx/no-i-cant-laugh-yet.mp3` | 5.5 s (speech from 1.9 s) | Light Yagami (*Death Note*), "No, I can't laugh yet, I've got to hold it in": a plan secretly working, or a smirk held back right before someone else's fail. A setup sound, so it ends just before the payoff lands. | ✅ |
 | `USER_ADDED/sfx/really-clean.mp3` | 0.5 s | "Really?" after something ridiculous | ✅ |
 | `USER_ADDED/sfx/really-quack.mp3` | 1.5 s | "Really?" + quack | ✅ |
 | `USER_ADDED/sfx/really-n-quack.mp3` | 1.2 s | "Really, n—QUACK" | ⚠️ no-campaign only |
