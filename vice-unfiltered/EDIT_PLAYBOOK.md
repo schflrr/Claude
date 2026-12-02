@@ -48,6 +48,7 @@ watching, since I can't play video in real time.)
 - **No partial labels.** Ben 01 cut "EVERY DEATH = DAB" to "ATH = DAB" and the facecam in half → re-cropped. Default: a
   stream label or inset is either fully in frame or fully out. Never include chat (slurs, usernames).
 - **The caption box never covers a meme face.** Hide the overlay (`"to"`) when a meme insert starts (Gator V5/V6).
+- **Stickers and overlays never sit on a face.** The freeze rose defaults to centre; set `rose_y` (about 0.87 in the blurred band) so it frames the reaction instead of covering it (Steve 04 V7).
 - **Zooms land on the face.** Punch-ins centre on the streamer's face or the key object (zoom bug fixed 2026-12-02).
 - **Swears:** cut around them where possible. Game subtitles with swears get trimmed or blurred (Foltyn 08 starts
   0.1 s later). Slurs are never audible, whatever the creator says; quack versions exist (`really-quack`,
