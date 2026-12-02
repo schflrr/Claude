@@ -197,6 +197,26 @@ The studio's Campaign rules page is the source of truth. Re-check the live brief
 - No botting, reposts or collab posts. English captions and text only. Audience at least 50% USA/CA/AU/UK/NZ. Account niche must be related (streamer clips is fine).
 - Submit within 30 minutes of posting, in Content Rewards (Whop account verified via Connected Accounts).
 
+**Nogla Fortnite Creative (Reach, via Content Rewards)** (read from reachclipping.com/Nogla and the Content Rewards page, 2026-12-02)
+- Status: live (launched 2026-11-26), $0 of $5,000 spent. $2 per 1K on TikTok, Instagram, YouTube and X; $20 min / $500 max; 10,000-view MVR.
+- Footage only: Nogla VOD 2928889524 (0:00 to 2:42:14), PastaroniRavioli VOD 2928896805 (14:58 to 2:25:44), Emerome VOD 2932512087 (15:19 to 2:19:09), MooMooClover VOD 2932480450 (50:50 to 2:54:03). The Nov 11/14 and Nov 11/18 streams.
+- The clip must show Nogla + PastaroniRavioli, or Emerome + MooMooClover, playing together as the main focus.
+- Caption or overlay names at least one of the four. Hashtags `#fortnitecreative #uefn`. Gaming account. Same English/50% audience, no-logo, no-AI, no-negativity, no-hate-farm and 30-minute submit rules as Emiru.
+
+**Marlon, YouTube Shorts only (Reach, Content Rewards campaign 7f641c5d)** (unlocked rules page reachclipping.com/Marlon with the listing's access code, 2026-12-02)
+- Status: live (launched 2026-12-02), $0 of $2,500 spent. $2 per 1K, YouTube Shorts only, $20 min / $300 max, 10,000-view MVR. Not the old $5,000 campaign 6a478a78 (spent, paused; the rules page's Join button still points there) and not the $1,700 one.
+- Footage only from the approved Botswana trip: the YouTube vlog, two Instagram cutdowns and a six-frame Instagram Story (Drive folder 11C6zF0VE3otqH4F9Pc3o-ZINSYmk6RDk; info doc 1byUe_IuIjGYAAikJTaxNmXm6Ou9CPqi5b6yAyLTqq58). The Content Rewards page also has 1 hidden creator requirement and 3 files, visible only after joining.
+- Marlon is the main focus, and every clip ties back to natural diamonds (Botswana's education, infrastructure, communities). Caption or overlay names Marlon. Every caption has `#Marlon`, 4 to 6 hashtags total: at least one campaign hashtag (#RealDiamonds #DiamondStory #DiamondOrigin #JewelleryTok #NaturalDiamonds #HeritageAndPride #FromTheEarth #TravelDiary #BeautifulThingsFromAfrica #LoveFromAfrica #DiamondCommunity #Botswana) and at least one discovery hashtag.
+- Never mention or compare lab-grown diamonds (clip, caption, overlay, hashtags, comment replies). No sensational hooks, misleading clickbait or edits that change meaning; preserve context; show local people and mining with dignity. No voiceover/overlay that drifts off the message. Funny moments only if respectful and on-message, so meme inserts are kept to a minimum or left out.
+- From the info doc: never use 0:47 to 0:53; blur or crop licence plates at 3:13, 3:58, 10:21, 10:24, 20:30, 28:23; avoid logos at 2:24, 14:42, 29:02, 36:20; avoid uncleared music at 13:55, 18:30; avoid 0:26 (war), 9:46 (zebra meat), 21:23, 29:39 (alcohol); 12:10 and 19:09 need review. Priority moments: 1:30, 3:18, 17:30, 39:20, 42:51.
+- No logos, no AI-generated video, no repetitive or non-matching thumbnails.
+
+**TJR $100,000 Clipping (Reach, Content Rewards a2730f07)** (read from reachclipping.com/TJR and the Content Rewards page, 2026-12-02)
+- Status: live (launched 2026-12-02), $0 of $100,000 spent. $0.65 per 1K on TikTok, Instagram and YouTube; $3.25 min / $500 max; 5,000-view MVR. 4 reference files are visible only after joining.
+- Any video, stream or clip featuring TJR (YouTube @TJRTrades and @TRichesTrades, kick.com/tjr, Instagram @tjr, TikTok @tylerjrichez). TJR must appear.
+- Hashtag `#TJR`. Related-niche account (a gaming account posting trading clips risks rejection). No negativity, no logos, no repetitive or non-matching thumbnails, no hate farming, 30-minute submit.
+- Owner direction: trading psychology, discipline, emotional trading, mistakes, lifestyle; black/white/gold with a little green; fewer comedy SFX. Never invent profits, promise returns or misstate performance.
+
 **All campaigns**
 - English text only.
 - No AI-generated footage, voices or reactions.
