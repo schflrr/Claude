@@ -39,6 +39,7 @@ tone: no comedy SFX or meme inserts at all.
 | `USER_ADDED/video/clean/friday-daaammnnn.mp4` | 2.4 s | "Daaamn" at a huge number/flex or a brutal moment |
 | `…/wwe-shocked-fan.mp4` | 3.0 s | Crowd-level shock after a wild play or line |
 | `…/club-kid-dance_HD.mp4` | 1.8 s | Celebration, hype, "we did it" |
+| `USER_ADDED/video/clean/club-kid-dance_HD_vubeat.mp4` | 1.8 s | Club kid dancing to our own Vice Unfiltered beat (no copyright music): celebration/hype when the original audio would clash or risk a claim |
 | `…/screaming-woodchuck.mp4` | 2.4 s | Panic/scream moment, jump scare reaction |
 | `…/here-we-go-again.mp4` | 2.8 s | Same mistake again; the cycle repeats. Audio says "ah sh*t", so mute it on campaigns. |
 | `…/dafoe-looking-up_MUTED.mp4` | 2.0 s | Awe, a "we made it" or a dramatic realisation (muted, first 1–2 s) |
