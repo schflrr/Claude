@@ -1,0 +1,76 @@
+# Asset library: what we have and the moment each one is for
+
+Every first pass checks this list. Pick an asset for a specific beat in the footage, never as decoration; rotate so a
+batch doesn't repeat itself. Paths are relative to `assets/`. Campaign column: ✅ fine, ⚠️ only clean version / careful,
+❌ never. "Reach" = Emiru, Nogla, Marlon, TJR, Social Media Justice. Marlon and Social Media Justice are documentary
+tone: no comedy SFX or meme inserts at all.
+
+## Sound effects
+| Asset | Length | The moment it's for | Campaigns |
+|---|---|---|---|
+| `CORE_2026-11-22/SFX/MP3/Undertaker_Bell.mp3` | 4.2 s | The exact frame someone realises they're done/cooked, or a death lands ("Emily, you died?") | ✅ (not Puffco hits) |
+| `…/Sad_Violin_Meme.mp3` | 4.6 s | A defeat or L, let it play out; pairs with B&W freeze + rose, or Crying Jordan | ✅ (never mocking the creator/sponsor) |
+| `…/FAHHHHHHHHHHHHHH.mp3` | 2.0 s | A sudden fail/shock beat (grey pause on a stunning line) | ✅ (removed from Ben 03; don't overuse) |
+| `…/Shocked_Sound.mp3` | 1.5 s | "Wait, what?!" reveal; spotted/caught | ✅ |
+| `…/CapCut_Explosion_Sound.mp3` | 3.2 s | Hard cut to a meme image on a hype beat (Peter Griffin dunk), big hit | ✅ |
+| `…/Dexter_Meme.mp3` | 10.7 s | Something mysterious/suspicious is discovered; let it run under the build-up | ✅ |
+| `…/Money_SoundFX.mp3` | 3.1 s | Money/number reveal ("28 million a second") | ✅ |
+| `…/Rizz_Sound_Effect.mp3` | 1.9 s | Smug/cool moment, deal-with-it glasses | ✅ |
+| `…/Romance_Meme.mp3` | 5.9 s | Wholesome/affectionate beat ("best brother ever") | ✅ |
+| `…/A_Few_Moments_Later.mp3` | 2.0 s | Time skip. The matching title-card image never arrived (see Missing). | ✅ |
+| `…/Gay_Meme.mp3` | 5.5 s | Not used: easy to read as mocking; avoid | ❌ |
+| `…/mac-quack.mp3` | 1.2 s | Bleep for a swear; quack punchline | ✅ |
+| `USER_ADDED/sfx/oh-no-no-no-laugh.mp3` | 10.9 s | An L about to happen or its payoff; sad grey freeze ending | ✅ |
+| `USER_ADDED/sfx/really-clean.mp3` | 0.5 s | "Really?" after something ridiculous | ✅ |
+| `USER_ADDED/sfx/really-quack.mp3` | 1.5 s | "Really?" + quack | ✅ |
+| `USER_ADDED/sfx/really-n-quack.mp3` | 1.2 s | "Really, n—QUACK" | ⚠️ no-campaign only |
+| `USER_ADDED/sfx/surprise-mother-quack.mp3` | 1.6 s | Ambush, jump scare, twist: first frame of the surprise | ✅ clean |
+| `USER_ADDED/sfx/surprise-mf.mp3` | 1.6 s | Same, uncensored | ⚠️ no-campaign only |
+
+## Music
+| `USER_ADDED/music/vu_upbeat_bed_{5,8,12}s.wav` | Original beat (no copyright). Low under silent stretches that carry the picture, title cards, attempts. `tools/make_beat.py` makes any length. | ✅ |
+|---|---|---|
+
+## Video cutaways (insert_video, own audio unless muted)
+| Asset | Length | The moment it's for |
+|---|---|---|
+| `USER_ADDED/video/clean/friday-daaammnnn.mp4` | 2.4 s | "Daaamn" at a huge number/flex or a brutal moment |
+| `…/wwe-shocked-fan.mp4` | 3.0 s | Crowd-level shock after a wild play or line |
+| `…/club-kid-dance_HD.mp4` | 1.8 s | Celebration, hype, "we did it" |
+| `…/screaming-woodchuck.mp4` | 2.4 s | Panic/scream moment, jump scare reaction |
+| `…/here-we-go-again.mp4` | 2.8 s | Same mistake again; the cycle repeats. Audio says "ah sh*t", so mute it on campaigns. |
+| `…/dafoe-looking-up_MUTED.mp4` | 2.0 s | Awe, a "we made it" or a dramatic realisation (muted, first 1–2 s) |
+
+## Reaction images (insert_image, 0.7–1.5 s; long holds only for payoffs)
+| Asset | The moment it's for |
+|---|---|
+| `USER_ADDED/memes/crying-jordan.png` / `crying-jordan-seahawks.png` | Someone else's L (rival team, the game); team jersey version when it's a team. Hold with the violin. |
+| `USER_ADDED/memes/cooked-dog.png` | "We're cooked", a failed attempt, out of ammo |
+| `USER_ADDED/memes/peter-griffin-basketball.png` | Hype/score beat, 1 s with the explosion |
+| `USER_ADDED/memes/unimpressed-kid.jpg` | Deadpan "sure…" after an obvious or silly line (low-res; full-screen cutaway only) |
+| `USER_ADDED/memes/skeptical-kid.jpg` | A boast or claim that's about to be proven wrong, or a contradiction |
+| `CORE_2026-11-22/IMAGES/Reaction_Inserts/bruh.jpg` | "Bruh" stare after an embarrassing line; pairs with "Really?" |
+| `…/Reaction_Inserts/bro.jpg` | Facepalm: an obvious mistake |
+| `…/Reaction_Inserts/drooping_crimson_rose_sticker.png` | The rose on a B&W freeze for a dramatic defeat (with the violin) |
+| `…/Reaction_Inserts/wilted_rose_reaction_sticker.png` | Rose card captioned "this sht ain't tuff gng"; no-campaign only |
+| `CORE_2026-11-22/MEME_GIFS/speed-scared(1).gif` | Scared/shook reaction (IShowSpeed covering mouth): jump scares |
+| `…/MEME_GIFS/ishowspeed-ishowspeed-meme.gif` | "*watches*": someone silently watching a disaster unfold |
+| `…/MEME_GIFS/ishowspeed-ishowspeed-yeah-right(1).gif` | "Yeah right" (5.3 s animated): a claim nobody believes |
+| `…/MEME_GIFS/sigma-skibidi(2).gif` | Smug turtle stare: a confident smirk moment |
+| `stickers/deal_with_it_glasses.png` | Smug "I did it" freeze (deal_with_it event) |
+
+## Voice effects (post-process)
+- Slow deep voice: `tools/slow_voice.py` at 0.625× (owner-approved pace). Deadpan or anticlimax lines.
+- Rising-pitch count: rubberband pitch per counted number, snapping back for the punchline.
+- Chipmunk/high pitch on a single over-excited line is the same tool (pitch only, tempo unchanged).
+
+## Retired or unusable
+- `MEME_GIFS/bro-is-finished-cooked(1).gif` is a fully black file (broken); use `cooked-dog.png` instead.
+- `Reaction_Inserts/original_apple_rose_transparent.png` and `OIP.webp` (old rose) are retired; use the drooping crimson rose.
+- `Reaction_Inserts/image(20261121-210133).png` (media-player screenshot) is retired.
+- Brand logos (Expedia, GTA VI, KreekCraft overlay) only where a campaign explicitly allows them; Reach campaigns ban all logos.
+
+## Missing (ask the owner if a clip needs them)
+- "A Few Moments Later" title-card image (the sound is here; the card was sent but never came through).
+- Arthur fist image for a heated moment (sent, never came through).
+- Common stings we don't have: vine boom, record scratch, drumroll, "emotional damage". The owner can send any myinstants link.

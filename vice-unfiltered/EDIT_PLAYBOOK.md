@@ -12,6 +12,27 @@ this playbook → everything else.** When he approves a new version, add the reu
    feedback truly conflicts or a missing reference would change the result.
 4. Deliver the finished file first, then a short summary. No breakdown unless asked.
 
+## The library pass (every first pass, no reminder needed)
+- Map the clip's beats first: setup, the turn, the payoff, the reaction. Then go through `ASSET_LIBRARY.md` and pick an
+  asset for each beat that earns one; look past the usual picks when something else fits the footage better.
+- **Prediction proven wrong:** let the prediction play clean, show the payoff, and land the reaction image/sound on the
+  exact frame it clicks (skeptical kid, "yeah right", Undertaker bell).
+- **Quiet after an embarrassing line:** give the pause room first, then choose between a slow push-in, a violin sting or
+  the raw silence, whichever is funniest for that moment.
+- **Realising they're cooked:** Undertaker bell on the exact frame of the realisation.
+- **Dramatic defeat:** B&W freeze + drooping rose + sad violin, held long enough.
+- **Sharp ending:** TV static on the cut.
+- Keep dialogue audible over every sound (duck the bed, trim stings that step on words), faces and gameplay readable,
+  required campaign overlays visible. Campaign tone limits apply (Marlon, Social Media Justice: no comedy assets).
+- If the perfect asset doesn't exist, use the next best one and tell the owner exactly what's missing.
+
+## The full watch before delivery
+Review the whole clip in order at normal pacing: the transcript of the final audio (setup line heard? payoff line heard
+over the SFX?), a dense frame strip (4 fps) around every beat (setup readable, payoff visible, reaction on the right
+frame, nothing covering faces/action/overlays), and loudness around each beat (no sting louder than the line it follows).
+Move, shorten, lower or remove anything that steps on a beat, then re-check. (This is the closest equivalent to
+watching, since I can't play video in real time.)
+
 ## Corrections he has given more than once (now defaults)
 - **Let the payoff land.** Hold the reaction/meme long enough. Crying Jordan was extended to ~4.3 s so the sad violin
   plays out (Sack Count V6); the Dexter sting was told to "play out a little more" (Gator V6). Default: a payoff sound plays
