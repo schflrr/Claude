@@ -38,7 +38,7 @@ assets/      tools/
 
 **2026-12-02: Voice and sound moves added**
 - **Rising-pitch count (owner idea):** when a streamer counts something up (sacks, kills, wins, deaths), raise the voice one whole tone per count (rubberband pitch, tempo unchanged), up to an octave on the last number, then snap back to normal for the punchline. Same words, pitch only. First used on Steveeeyyy 03 Sack Count V2.
-- **Surprise MF** (`assets/USER_ADDED/sfx/surprise-mf.mp3`, Sgt. Doakes, *Dexter*): hit it on the first frame of an ambush, jump scare, sneak attack, monster reveal or plot twist, then cut away or punch in; never over dialogue, at most once per clip. It contains the F-word, so the uncensored file is only for no-campaign clips where swearing is fine (Steveeeyyy). For campaign clips use the clean `surprise-mf-quack.mp3` ("Surprise!" + quack). Not for Marlon or Social Media Justice (tone).
+- **Surprise MF** (`assets/USER_ADDED/sfx/surprise-mf.mp3`, Sgt. Doakes, *Dexter*): hit it on the first frame of an ambush, jump scare, sneak attack, monster reveal or plot twist, then cut away or punch in; never over dialogue, at most once per clip. It contains the F-word, so the uncensored file is only for no-campaign clips where swearing is fine (Steveeeyyy). For campaign clips use the clean `surprise-mother-quack.mp3` ("Surprise, mother—" + quack on the swear). Not for Marlon or Social Media Justice (tone).
 
 **2026-12-02: Zoom fix.** `render_clip.py` zooms used to anchor to the top-left corner whatever `center` said (ffmpeg crop reads the pre-zoom size). Fixed: the offset now uses the zoom expression, so `center` works. Clips rendered before this date have top-left-anchored zooms.
 
