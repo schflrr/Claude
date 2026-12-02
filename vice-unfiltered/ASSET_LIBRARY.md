@@ -35,6 +35,7 @@ tone: no comedy SFX or meme inserts at all.
 ## Video cutaways (insert_video, own audio unless muted)
 | Asset | Length | The moment it's for |
 |---|---|---|
+| `USER_ADDED/video/clean/spongebob-fish-laugh-the-end.mp4` | 2.4 s | SpongeBob fish laughing + "The End": closing laugh at a fail or someone's L, instead of the sad violin; then static |
 | `USER_ADDED/video/clean/friday-daaammnnn.mp4` | 2.4 s | "Daaamn" at a huge number/flex or a brutal moment |
 | `…/wwe-shocked-fan.mp4` | 3.0 s | Crowd-level shock after a wild play or line |
 | `…/club-kid-dance_HD.mp4` | 1.8 s | Celebration, hype, "we did it" |
