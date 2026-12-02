@@ -187,6 +187,16 @@ The studio's Campaign rules page is the source of truth. Re-check the live brief
 - Doesn't qualify: complaints, bad hits or device frustration, anything negative about Puffco or the sponsorship, highly offensive content, gambling (slots, blackjack), botting.
 - Pay unconfirmed (snapshots): $1 per 1K views, $2 min / $400 max per clip, $10,000 budget. Hashtags, CTA and disclosure wording still needed.
 
+**Emiru x ExtraEmily (Reach, via Content Rewards)** (read from reachclipping.com/Emiru and the Content Rewards page, 2026-12-02)
+- Status: live, launched 2026-12-02, $0 of $7,500 spent. $2 per 1K views on TikTok, Instagram, YouTube and X; $20 min / $500 max per video; payout starts at 10,000 views (MVR) and approval.
+- Footage: only the Nov 29 streams. Emiru VOD 2944650569, 5:34:02 to 7:39:02. ExtraEmily VOD 2944718982, 4:11:11 to 6:18:36 (the page's link starts at 4:12:09). Nothing outside those windows.
+- Emiru or ExtraEmily must be the main focus. Caption or on-screen text must name at least one of them.
+- Required hashtags: `#fortnitecreative #uefn`.
+- No logos of any kind. No AI-generated videos (Reach: "one strike", AI content bans you from every Reach campaign). Use real-frame thumbnails for this campaign, not image-model covers, unless the owner decides otherwise.
+- No negativity toward Emiru, ExtraEmily or any associated brand/platform/organisation; no hate farming or false narratives.
+- No botting, reposts or collab posts. English captions and text only. Audience at least 50% USA/CA/AU/UK/NZ. Account niche must be related (streamer clips is fine).
+- Submit within 30 minutes of posting, in Content Rewards (Whop account verified via Connected Accounts).
+
 **All campaigns**
 - English text only.
 - No AI-generated footage, voices or reactions.
