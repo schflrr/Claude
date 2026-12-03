@@ -52,6 +52,7 @@ tone: no comedy SFX or meme inserts at all.
 | `USER_ADDED/memes/peter-griffin-basketball.png` | Hype/score beat, 1 s with the explosion |
 | `USER_ADDED/memes/unimpressed-kid.jpg` | Deadpan "sure…" after an obvious or silly line (low-res; full-screen cutaway only) |
 | `USER_ADDED/memes/skeptical-kid.jpg` | A boast or claim that's about to be proven wrong, or a contradiction |
+| `USER_ADDED/memes/a-few-moments-later.jpg` | Time-card cutaway, ~1.2 s, paired with `A_Few_Moments_Later.mp3` (quiet file: gain it up). Only on a real time jump in the footage, never to bridge moments from different streams. 641x360, so it plays as a full-width card over its own red blur. |
 | `CORE_2026-11-22/IMAGES/Reaction_Inserts/bruh.jpg` | "Bruh" stare after an embarrassing line; pairs with "Really?" |
 | `…/Reaction_Inserts/bro.jpg` | Facepalm: an obvious mistake |
 | `…/Reaction_Inserts/drooping_crimson_rose_sticker.png` | The rose on a B&W freeze for a dramatic defeat (with the violin) |
@@ -95,6 +96,5 @@ First used: yellow arrow on Steve's hairline (Steve 06 V6). The table below says
 - Brand logos (Expedia, GTA VI, KreekCraft overlay) only where a campaign explicitly allows them; Reach campaigns ban all logos.
 
 ## Missing (ask the owner if a clip needs them)
-- "A Few Moments Later" title-card image (the sound is here; the card was sent but never came through).
 - Arthur fist image for a heated moment (sent, never came through).
 - Common stings we don't have: vine boom, record scratch, drumroll, "emotional damage". The owner can send any myinstants link.
