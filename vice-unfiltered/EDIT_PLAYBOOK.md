@@ -88,7 +88,7 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   walk-up), title/hook says the concrete surprising thing a stranger gets without knowing the game (a number, a
   spider, "died and became THIS"); never "the monster"/"a statue" with no stakes. Two clips must not share footage.
 - **YouTube caption credit line (owner, 2026-12-03):** every YouTube description ends with a blank line and
-  `Streamer: <channel name> (@handle)` (or `Streamers: A (@a) · B (@b)`, POV streamer first) for each streamer who appears.
+  `Streamer: <channel name> @handle` (or `Streamers: A @a · B @b`, POV streamer first; no brackets, so YouTube's mention chip sits cleanly) for each streamer who appears.
   Handles must be verified from the channel itself and saved on the streamer record (studio `streamers/<id>.handles`);
   never guess one. Verified: extra emily `@extraemily`, Emiru `@emiru`; Foltyn uses `@FoltynFamily` (campaign brief).
 - **Emoji in titles and hook boxes (owner, 2026-12-03):** one emoji at most, picked for that moment (👀 sneaking, 🗿 statue,
