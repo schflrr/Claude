@@ -91,6 +91,11 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   `Streamer: <channel name> @handle` (or `Streamers: A @a · B @b`, POV streamer first; no brackets, so YouTube's mention chip sits cleanly) for each streamer who appears.
   Handles must be verified from the channel itself and saved on the streamer record (studio `streamers/<id>.handles`);
   never guess one. Verified: extra emily `@extraemily`, Emiru `@emiru`; Foltyn uses `@FoltynFamily` (campaign brief).
+- **Suggested Shorts hashtags (owner, 2026-12-03):** every YouTube card carries 5-6 hashtags picked for that clip
+  (`exports.youtube.hashtags`), shown in their own box and appended to the copied caption. Order matters because YouTube
+  shows the first 3 above the title: streamer tag first (POV streamer), then any campaign-required tags
+  (Emiru: `#fortnitecreative #uefn`), then one or two tags for the moment (game, topic, animal, team), `#shorts` last.
+  Tag only people and things actually in the clip, nothing off-topic for reach, and never more than 15 hashtags.
 - **Emoji in titles and hook boxes (owner, 2026-12-03):** one emoji at most, picked for that moment (👀 sneaking, 🗿 statue,
   🕷️ spider, 😳 a shocking number), and some titles none. 😭 is not the default: at most one clip per creator batch may use
   it, and never two emoji stacked.
