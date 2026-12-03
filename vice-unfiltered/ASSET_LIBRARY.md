@@ -54,6 +54,7 @@ tone: no comedy SFX or meme inserts at all.
 | `USER_ADDED/memes/skeptical-kid.jpg` | A boast or claim that's about to be proven wrong, or a contradiction |
 | `USER_ADDED/memes/a-few-moments-later.jpg` | Time-card cutaway, ~1.2 s, paired with `A_Few_Moments_Later.mp3` (quiet file: gain it up). Only on a real time jump in the footage, never to bridge moments from different streams. 641x360, so it plays as a full-width card over its own red blur. |
 | `USER_ADDED/memes/arthur-fist.jpg` | Held-in frustration: the streamer clearly annoyed but keeping it together (a troll, a loss, a bad call). About 1 s, no shout or slam SFX needed. Only when the footage shows real irritation, never to paint a creator as angry at a sponsor or a viewer. 2000x1706, sharp. |
+| `USER_ADDED/memes/let-him-cook.jpg` | "hollup… Let him cook" (Woody and Sora): someone mid-boast or starting a bold claim; cut in on the pause right after the claim, ~0.8 s, before they finish it. Silent hold (no SFX needed). Text is burned in, so no subtitle over it. 320x180, so full-screen cutaway only. First used: Steve 05 V9, after "I'm just a multi-millionaire". |
 | `CORE_2026-11-22/IMAGES/Reaction_Inserts/bruh.jpg` | "Bruh" stare after an embarrassing line; pairs with "Really?" |
 | `…/Reaction_Inserts/bro.jpg` | Facepalm: an obvious mistake |
 | `…/Reaction_Inserts/drooping_crimson_rose_sticker.png` | The rose on a B&W freeze for a dramatic defeat (with the violin) |
