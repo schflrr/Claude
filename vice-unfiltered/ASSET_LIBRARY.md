@@ -62,6 +62,10 @@ tone: no comedy SFX or meme inserts at all.
 | `…/MEME_GIFS/sigma-skibidi(2).gif` | Smug turtle stare: a confident smirk moment |
 | `stickers/deal_with_it_glasses.png` | Smug "I did it" freeze (deal_with_it event) |
 
+## Fonts
+- `fonts/montserrat-latin-900-italic.woff` (Montserrat Black Italic, SIL OFL): default subtitle font via `tools/subtitle.py`.
+  800 italic is there too for a slightly lighter look.
+
 ## Voice effects (post-process)
 - Slow deep voice: `tools/slow_voice.py` at 0.625× (owner-approved pace). Deadpan or anticlimax lines.
 - Rising-pitch count: rubberband pitch per counted number, snapping back for the punchline.

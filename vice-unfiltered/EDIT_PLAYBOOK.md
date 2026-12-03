@@ -71,10 +71,16 @@ watching, since I can't play video in real time.)
 | Friday "daaamn", WWE shocked fan, club kid, woodchuck, Dafoe (muted) | Hype or shock reactions; rotate, don't repeat in a batch | various |
 | Original music bed (`assets/USER_ADDED/music/`) at low level | Silent stretches that carry the visual (attempts, cards) | Steve 04, compilation |
 
-Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops. No outlined subtitles.
+Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 
 ## Captions, text and framing (phone first)
 - Hook caption box: white rounded TikTok box, black Montserrat, true and named (creator first). Over 20 s → first 5 s only.
+- **Subtitles (default style from 2026-12-03, owner's A–Z reference):** Montserrat Black Italic caps, white, thick
+  black outline + soft shadow, no glow, clear word spacing, centred and line-balanced. Highlight only the one or two
+  words that carry the line: **yellow** = the key word/claim, **red** = danger/fail/shock, **green** = money/numbers/win.
+  Job event: `{"type": "subtitle", "text": "IT SAYS I'M {r:SPOTTED}!", "from": .., "to": .., "y": 0.78}` (size 84,
+  max width 900). Replaces the old white-box subtitles and the old "no outlined subtitles" rule. The hook caption box is
+  unchanged. Placement rules above still apply.
 - Subtitles: key lines only, verified by two transcription models; skip any line they disagree on.
 - Check every first pass at phone size: no duplicate text (our subtitle + the stream's own text), no awkward crops, audio
   hits on the right frame, the last frame is the intended one (exact base end, no flash).
