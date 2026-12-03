@@ -87,6 +87,9 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 - **Reach rules for every first pass:** under 30 s, open on the face and the line that sets the stakes (no dark
   walk-up), title/hook says the concrete surprising thing a stranger gets without knowing the game (a number, a
   spider, "died and became THIS"); never "the monster"/"a statue" with no stakes. Two clips must not share footage.
+- **Emoji in titles and hook boxes (owner, 2026-12-03):** one emoji at most, picked for that moment (👀 sneaking, 🗿 statue,
+  🕷️ spider, 😳 a shocking number), and some titles none. 😭 is not the default: at most one clip per creator batch may use
+  it, and never two emoji stacked.
 - **No double quacks (owner, 2026-12-03):** at most one quack per clip. Any other swear is cut out when the cut is
   clean (a breath either side, no jump in meaning), otherwise hard-muted under a short sound that fits that beat (e.g. a
   0.3 s ka-ching from `Money_SoundFX.mp3` on a money line), trimmed so it never covers the next word. Slurs stay muted always.
