@@ -66,6 +66,14 @@ tone: no comedy SFX or meme inserts at all.
 - `fonts/montserrat-latin-900-italic.woff` (Montserrat Black Italic, SIL OFL): default subtitle font via `tools/subtitle.py`.
   800 italic is there too for a slightly lighter look.
 
+## In-video graphics (`tools/graphics.py`, from the owner's symbol pack)
+| Element | The moment it's for |
+|---|---|
+| `ring` red/yellow | Circle the thing the line is about (the spider, a number, a counter) |
+| `arrow` red/yellow (`--flip`) | Point at an object or a small detail people would miss |
+| `burst` white/yellow (`--text`) | A short shout line ("NO WAY!", "INSANE!") on a hype beat |
+| `marks` !!! / ?? / ?! | Confusion or shock beat, next to (never on) the face |
+
 ## Voice effects (post-process)
 - Slow deep voice: `tools/slow_voice.py` at 0.625× (owner-approved pace). Deadpan or anticlimax lines.
 - Rising-pitch count: rubberband pitch per counted number, snapping back for the punchline.

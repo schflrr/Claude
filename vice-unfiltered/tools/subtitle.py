@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Default subtitle style (owner reference, 2026-12-03): heavy italic caps (Montserrat Black Italic),
 white fill, thick black outline + soft drop shadow, no glow, clear word spacing, centred, balanced lines.
-Highlight important words with {y:word} {r:word} {g:word} (yellow / red / green); punctuation stays attached.
+Highlight important words with {y:word} {r:word} {g:word} (yellow / red / green, the everyday three); also
+{b:} blue, {p:} purple, {k:} pink, {o:} orange for occasional use. Punctuation stays attached.
 
 CLI:  python3 -I tools/subtitle.py "IT SAYS I'M {r:SPOTTED}!" out.png [--size 84] [--width 900] [--case keep]
 Jobs: {"type": "subtitle", "text": "...", "from": 1.0, "to": 2.5, "y": 0.78, "size": 84}  (render_clip.py)
@@ -11,16 +12,17 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, "assets/fonts/montserrat-latin-900-italic.woff")
-COLORS = {"w": (255, 255, 255), "y": (255, 210, 26), "r": (255, 46, 46), "g": (59, 225, 90)}
+COLORS = {"w": (255, 255, 255), "y": (255, 210, 26), "r": (255, 46, 46), "g": (59, 225, 90),
+          "b": (40, 200, 255), "p": (190, 70, 255), "k": (255, 70, 200), "o": (255, 140, 20)}
 
 
 def parse(text, upper=True):
     """-> list of words; each word is a list of (segment, colour) so 'SPOTTED!' can be red + white."""
-    marked = re.sub(r"\{([yrgw]):([^}]*)\}", lambda m: " ".join(f"\x01{m.group(1)}{w}\x02" for w in m.group(2).split()), text)
+    marked = re.sub(r"\{([yrgwbpko]):([^}]*)\}", lambda m: " ".join(f"\x01{m.group(1)}{w}\x02" for w in m.group(2).split()), text)
     words = []
     for tok in marked.split():
         segs = []
-        for m in re.finditer(r"\x01([yrgw])([^\x02]*)\x02|([^\x01]+)", tok):
+        for m in re.finditer(r"\x01([yrgwbpko])([^\x02]*)\x02|([^\x01]+)", tok):
             s, c = (m.group(2), m.group(1)) if m.group(1) else (m.group(3), "w")
             segs.append((s.upper() if upper else s, c))
         words.append(segs)

@@ -64,6 +64,7 @@ watching, since I can't play video in real time.)
 | Sad ending: dark grey freeze + oh-no-no-no laugh, fade to black | A real L at the end | Foltyn Robbery / First Drive |
 | Deal-with-it glasses + B&W freeze (+ Rizz) | A smug "I did it" right before it goes wrong | Emiru 01 |
 | Unimpressed / skeptical kid + "Really?" (+ static) | Someone says something ridiculous or contradictory | Gator, Aura, Emiru 04 |
+| Skeptical kid held ~1.7 s in silence (no sound) | Deadpan ending where the stare is the joke | Emiru 04 V6 |
 | Peter Griffin dunk + CapCut explosion (1 s) | A big score/hype beat mid-clip | Steve Sack Count |
 | Crying Jordan (team-jersey version when it's a team's L) + sad violin, held | Someone else's L (never the creator's) | Steve Sack Count |
 | COOKED dog | "We're cooked" / failed attempt | Foltyn 08, Steve 04 |
@@ -81,6 +82,13 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   Job event: `{"type": "subtitle", "text": "IT SAYS I'M {r:SPOTTED}!", "from": .., "to": .., "y": 0.78}` (size 84,
   max width 900). Replaces the old white-box subtitles and the old "no outlined subtitles" rule. The hook caption box is
   unchanged. Placement rules above still apply.
+- **Symbol pack (owner's typography & symbol pack, 2026-12-03), in-video text only:** all symbols and punctuation come
+  from the same font. Extra colours for the odd moment: `{b:}` blue, `{p:}` purple, `{k:}` pink, `{o:}` orange.
+  `tools/graphics.py` makes the pack's elements: hand-drawn ring, curved arrow (red/yellow), starburst (white or yellow,
+  optional text like "NO WAY!"), and "!!!", "??", "?!" marks. Use one only to point at what the line is about (the
+  spider, the counter, the number), about 1 s, never on a face, at most one or two per clip.
+- **This typography is for subtitles and in-video captions only. Thumbnails do not copy it:** each thumbnail keeps its
+  own style's typography (Comic Chaos, Dark Mystery, Reaction Split) and rotates across a batch.
 - Subtitles: key lines only, verified by two transcription models; skip any line they disagree on.
 - Check every first pass at phone size: no duplicate text (our subtitle + the stream's own text), no awkward crops, audio
   hits on the right frame, the last frame is the intended one (exact base end, no flash).
