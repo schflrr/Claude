@@ -63,7 +63,9 @@ tone: no comedy SFX or meme inserts at all.
 | `stickers/deal_with_it_glasses.png` | Smug "I did it" freeze (deal_with_it event) |
 
 ## Fonts
-- `fonts/barlow-latin-900-italic.woff` (Barlow Black Italic, SIL OFL): default subtitle font via `tools/subtitle.py`
+- `fonts/letters/A.png … Z.png`: the owner's A–Z caption sheet cut letter by letter (glow removed). Default subtitles.
+  Rebuild with `tools/cut_letters.py` from `fonts/letters/REFERENCE_caption_font_AZ.webp`.
+- `fonts/barlow-latin-900-italic.woff` (Barlow Black Italic, SIL OFL): fallback for digits and punctuation in subtitles
   (closest real font to the owner's A–Z sheet). Montserrat Black Italic is kept but retired for subtitles.
 
 ## In-video graphics (`tools/graphics.py`, from the owner's symbol pack)
