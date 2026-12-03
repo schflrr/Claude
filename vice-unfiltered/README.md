@@ -36,6 +36,9 @@ assets/      tools/
 
 ## Owner decisions (newest first)
 
+**2026-12-03**
+- **BenDaDonnn removed from the studio** (channel, 3 clips, upload records). Backup in `studio/db_export_removed/`; his footage and exports stay on disk. Existing clips are kept as they are (no re-edits of the library).
+
 **2026-12-02: Voice and sound moves added**
 - **Rising-pitch count (owner idea):** when a streamer counts something up (sacks, kills, wins, deaths), raise the voice one whole tone per count (rubberband pitch, tempo unchanged), up to an octave on the last number, then snap back to normal for the punchline. Same words, pitch only. First used on Steveeeyyy 03 Sack Count V2.
 - **Surprise MF** (`assets/USER_ADDED/sfx/surprise-mf.mp3`, Sgt. Doakes, *Dexter*): hit it on the first frame of an ambush, jump scare, sneak attack, monster reveal or plot twist, then cut away or punch in; never over dialogue, at most once per clip. It contains the F-word, so the uncensored file is only for no-campaign clips where swearing is fine (Steveeeyyy). For campaign clips use the clean `surprise-mother-quack.mp3` ("Surprise, mother—" + quack on the swear). Not for Marlon or Social Media Justice (tone).
