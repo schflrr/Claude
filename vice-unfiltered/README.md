@@ -37,7 +37,7 @@ assets/      tools/
 ## Owner decisions (newest first)
 
 **2026-12-03**
-- **New default subtitle style** (owner's A–Z typography reference): Montserrat Black Italic caps, white, thick black outline, no glow, keyword highlights in yellow/red/green, centred. `tools/subtitle.py` and the `subtitle` job event; details in EDIT_PLAYBOOK.md. The font lives in `assets/fonts/` (gitignored like all assets); to restore it run `npm pack @fontsource/montserrat@5.1.0` and copy `files/montserrat-latin-900-italic.woff`.
+- **New default subtitle style** (owner's A–Z typography reference): Barlow Black Italic caps (re-matched to the A–Z sheet the same day), white, black outline + 3D drop, no glow on white, keyword highlights in yellow/red/green, centred. `tools/subtitle.py` and the `subtitle` job event; details in EDIT_PLAYBOOK.md. The font lives in `assets/fonts/` (gitignored like all assets); to restore it run `npm pack @fontsource/barlow@5.1.0` and copy `files/barlow-latin-900-italic.woff`.
 - **BenDaDonnn removed from the studio** (channel, 3 clips, upload records). Backup in `studio/db_export_removed/`; his footage and exports stay on disk. Existing clips are kept as they are (no re-edits of the library).
 
 **2026-12-02: Voice and sound moves added**

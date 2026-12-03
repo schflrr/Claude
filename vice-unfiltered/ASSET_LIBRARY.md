@@ -63,8 +63,8 @@ tone: no comedy SFX or meme inserts at all.
 | `stickers/deal_with_it_glasses.png` | Smug "I did it" freeze (deal_with_it event) |
 
 ## Fonts
-- `fonts/montserrat-latin-900-italic.woff` (Montserrat Black Italic, SIL OFL): default subtitle font via `tools/subtitle.py`.
-  800 italic is there too for a slightly lighter look.
+- `fonts/barlow-latin-900-italic.woff` (Barlow Black Italic, SIL OFL): default subtitle font via `tools/subtitle.py`
+  (closest real font to the owner's A–Z sheet). Montserrat Black Italic is kept but retired for subtitles.
 
 ## In-video graphics (`tools/graphics.py`, from the owner's symbol pack)
 | Element | The moment it's for |
@@ -73,6 +73,7 @@ tone: no comedy SFX or meme inserts at all.
 | `arrow` red/yellow (`--flip`) | Point at an object or a small detail people would miss |
 | `burst` white/yellow (`--text`) | A short shout line ("NO WAY!", "INSANE!") on a hype beat |
 | `marks` !!! / ?? / ?! | Confusion or shock beat, next to (never on) the face |
+| `lines` yellow | Shout lines beside a yell or a sudden realisation |
 
 ## Voice effects (post-process)
 - Slow deep voice: `tools/slow_voice.py` at 0.625× (owner-approved pace). Deadpan or anticlimax lines.

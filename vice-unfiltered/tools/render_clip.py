@@ -370,7 +370,7 @@ def main():
     for k, e in enumerate(e for e in events if e["type"] == "subtitle"):  # default subtitle style -> sticker
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import subtitle
         png = os.path.join(tmp, f"subtitle_{k}.png")
-        (sw, _), _ = subtitle.render(e["text"], png, int(e.get("size", 84)), int(e.get("width", 900)))
+        (sw, _), _ = subtitle.render(e["text"], png, int(e.get("size", 96)), int(e.get("width", 900)))
         e.update(type="sticker", file=png, size=sw, pop=False)
     stickers = [e for e in events if e["type"] == "sticker"]  # timed image pops over base footage
     for k, st in enumerate(stickers):

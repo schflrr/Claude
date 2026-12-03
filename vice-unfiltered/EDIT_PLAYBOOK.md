@@ -76,16 +76,18 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 
 ## Captions, text and framing (phone first)
 - Hook caption box: white rounded TikTok box, black Montserrat, true and named (creator first). Over 20 s → first 5 s only.
-- **Subtitles (default style from 2026-12-03, owner's A–Z reference):** Montserrat Black Italic caps, white, thick
-  black outline + soft shadow, no glow, clear word spacing, centred and line-balanced. Highlight only the one or two
+- **Subtitles (default style from 2026-12-03, owner's A–Z reference):** matched to the A–Z sheet: Barlow Black Italic caps
+  with extra lean, slightly narrowed, letter tracking, thin black outline + solid black 3D drop down-left, white, no
+  glow on white, clear word spacing, centred and line-balanced. Highlighted words get a soft glow in their own colour,
+  as in the pack's colour examples (the sheet's red outer glow stays off). Highlight only the one or two
   words that carry the line: **yellow** = the key word/claim, **red** = danger/fail/shock, **green** = money/numbers/win.
-  Job event: `{"type": "subtitle", "text": "IT SAYS I'M {r:SPOTTED}!", "from": .., "to": .., "y": 0.78}` (size 84,
+  Job event: `{"type": "subtitle", "text": "IT SAYS I'M {r:SPOTTED}!", "from": .., "to": .., "y": 0.78}` (size 96,
   max width 900). Replaces the old white-box subtitles and the old "no outlined subtitles" rule. The hook caption box is
   unchanged. Placement rules above still apply.
 - **Symbol pack (owner's typography & symbol pack, 2026-12-03), in-video text only:** all symbols and punctuation come
   from the same font. Extra colours for the odd moment: `{b:}` blue, `{p:}` purple, `{k:}` pink, `{o:}` orange.
   `tools/graphics.py` makes the pack's elements: hand-drawn ring, curved arrow (red/yellow), starburst (white or yellow,
-  optional text like "NO WAY!"), and "!!!", "??", "?!" marks. Use one only to point at what the line is about (the
+  optional text like "NO WAY!"), "!!!", "??", "?!" marks with a white sticker edge, and yellow shout lines. Use one only to point at what the line is about (the
   spider, the counter, the number), about 1 s, never on a face, at most one or two per clip.
 - **This typography is for subtitles and in-video captions only. Thumbnails do not copy it:** each thumbnail keeps its
   own style's typography (Comic Chaos, Dark Mystery, Reaction Split) and rotates across a batch.

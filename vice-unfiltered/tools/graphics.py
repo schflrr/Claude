@@ -7,6 +7,7 @@ python3 -I tools/graphics.py ring   out.png [--color y|r] [--size 360]
 python3 -I tools/graphics.py arrow  out.png [--color y|r] [--size 300] [--flip]
 python3 -I tools/graphics.py burst  out.png [--color y|w] [--size 360] [--text "NO WAY!"]
 python3 -I tools/graphics.py marks  out.png --text "?!" [--color w|y|r] [--size 160]
+python3 -I tools/graphics.py lines  out.png [--color y] [--size 200]
 """
 import math, os, random, sys
 from PIL import Image, ImageDraw, ImageFilter
@@ -16,30 +17,63 @@ import subtitle
 C = subtitle.COLORS
 
 
+def _outline(im, px, color):
+    """Add an outer stroke of px around the alpha shape (sticker edge)."""
+    a = im.getchannel("A").point(lambda v: 255 if v > 200 else 0).filter(ImageFilter.MaxFilter(px * 2 + 1))
+    base = Image.new("RGBA", im.size, color + (0,)); base.putalpha(a); base.alpha_composite(im); return base
+
+
 def ring(sz, col):
+    """Brush-painted ring: thickness swells and thins like one paint stroke, thin dark edge, slight overlap."""
     S = 3; im = Image.new("RGBA", (sz * S, sz * S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    random.seed(7); cx = cy = sz * S / 2; r = sz * S * 0.40; pts = []
-    for i in range(0, 400):  # slightly more than one turn, wobbling radius = hand-drawn look
-        a = i / 360 * 2 * math.pi - 0.3; rr = r * (1 + 0.035 * math.sin(a * 3) + 0.02 * (i / 400))
-        pts.append((cx + rr * math.cos(a), cy + rr * 0.86 * math.sin(a)))
-    w = int(sz * S * 0.055)
-    for rad, fill in ((w / 2 + 4 * S, (0, 0, 0, 255)), (w / 2, C[col] + (255,))):  # stamp a round brush = smooth stroke
-        for x, y in pts: d.ellipse((x - rad, y - rad, x + rad, y + rad), fill=fill)
+    cx = cy = sz * S / 2; r = sz * S * 0.38; N = 720; w0 = sz * S * 0.075; pts = []
+    for i in range(N):
+        t = i / N; a = t * 2.15 * math.pi - 2.2
+        rr = r * (1 + 0.04 * math.sin(a * 2.0) - 0.03 * t)
+        w = w0 * (0.35 + 0.65 * math.sin(math.pi * min(1, t * 1.15)) ** 0.6)
+        pts.append((cx + rr * math.cos(a), cy + rr * 0.88 * math.sin(a), w))
+    for grow, fill in ((3 * S, (25, 0, 0, 255) if col == "r" else (40, 30, 0, 255)), (0, C[col] + (255,))):
+        for x, y, w in pts: d.ellipse((x - w / 2 - grow, y - w / 2 - grow, x + w / 2 + grow, y + w / 2 + grow), fill=fill)
     return im.resize((sz, sz), Image.LANCZOS)
 
 
 def arrow(sz, col, flip=False):
-    S = 3; W, H = sz * S, int(sz * S * 0.7); im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    pts = [(W * 0.08 + t * W * 0.62, H * 0.85 - math.sin(t * math.pi * 0.6) * H * 0.55) for t in [i / 40 for i in range(41)]]
-    tip = (W * 0.93, H * 0.30); ang = math.atan2(tip[1] - pts[-1][1], tip[0] - pts[-1][0]); hl = W * 0.24
-    head = [tip, (tip[0] - hl * math.cos(ang - 0.55), tip[1] - hl * math.sin(ang - 0.55)),
-            (tip[0] - hl * math.cos(ang + 0.55), tip[1] - hl * math.sin(ang + 0.55))]
-    w = int(W * 0.075); o = 7 * S
-    d.line(pts + [((pts[-1][0] + tip[0]) / 2, (pts[-1][1] + tip[1]) / 2)], fill=(0, 0, 0, 255), width=w + 2 * o, joint="curve")
-    d.polygon(head, fill=(0, 0, 0, 255)); d.line(head + [head[0]], fill=(0, 0, 0, 255), width=2 * o)
-    d.line(pts, fill=C[col] + (255,), width=w, joint="curve"); d.polygon(head, fill=C[col] + (255,))
-    im = im.resize((sz, int(sz * 0.7)), Image.LANCZOS)
+    """Chunky curved arrow: tapered body that thickens toward a big head, black outline + white sticker edge."""
+    S = 3; W, H = sz * S, int(sz * S * 0.75); im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    path = [(W * 0.06 + t * W * 0.60, H * 0.88 - math.sin(t * math.pi * 0.62) * H * 0.55) for t in [i / 60 for i in range(61)]]
+    left, right = [], []
+    for i, (x, y) in enumerate(path):
+        x2, y2 = path[min(i + 1, len(path) - 1)]; x1, y1 = path[max(i - 1, 0)]
+        ang = math.atan2(y2 - y1, x2 - x1); w = W * (0.035 + 0.055 * i / (len(path) - 1))
+        left.append((x + w * math.sin(ang), y - w * math.cos(ang))); right.append((x - w * math.sin(ang), y + w * math.cos(ang)))
+    ex, ey = path[-1]; ang = math.atan2(ey - path[-4][1], ex - path[-4][0]); hl, hw = W * 0.28, W * 0.19
+    tip = (ex + hl * math.cos(ang), ey + hl * math.sin(ang))
+    head = [tip, (ex + hw * math.sin(ang), ey - hw * math.cos(ang)), (ex - hw * math.sin(ang), ey + hw * math.cos(ang))]
+    body = left + right[::-1]
+    d.polygon(body, fill=C[col] + (255,)); d.polygon(head, fill=C[col] + (255,))
+    im = _outline(_outline(im, 5 * S, (0, 0, 0)), 3 * S, (255, 255, 255))
+    im = im.resize((sz, int(sz * 0.75)), Image.LANCZOS)
     return im.transpose(Image.FLIP_LEFT_RIGHT) if flip else im
+
+
+def marks(text, col, sz, out):
+    """!!! / ?? / ?! sticker marks: our subtitle lettering + a white outer edge like the pack."""
+    subtitle.render("{%s:%s}" % (col, text), out, size=sz)
+    im = Image.open(out).convert("RGBA")
+    return _outline(im, max(3, sz // 22), (255, 255, 255)) if col != "w" else im
+
+
+def lines(sz, col):
+    """Three emphasis strokes (shout lines) radiating from a corner."""
+    S = 3; im = Image.new("RGBA", (sz * S, sz * S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for a in (-75, -45, -15):
+        r0, r1 = sz * S * 0.18, sz * S * (0.80 if a == -45 else 0.66); t = math.radians(a); w = sz * S * 0.06
+        p0 = (sz * S * 0.12 + r0 * math.cos(t), sz * S * 0.88 + r0 * math.sin(t)); p1 = (sz * S * 0.12 + r1 * math.cos(t), sz * S * 0.88 + r1 * math.sin(t))
+        n = (math.sin(t), -math.cos(t))
+        d.polygon([(p0[0] + n[0] * w * 0.3, p0[1] + n[1] * w * 0.3), (p1[0] + n[0] * w, p1[1] + n[1] * w),
+                   (p1[0] - n[0] * w, p1[1] - n[1] * w), (p0[0] - n[0] * w * 0.3, p0[1] - n[1] * w * 0.3)], fill=C[col] + (255,))
+    im = _outline(im, 4 * S, (0, 0, 0))
+    return im.resize((sz, sz), Image.LANCZOS)
 
 
 def burst(sz, col, text=None):
@@ -62,11 +96,11 @@ def burst(sz, col, text=None):
 if __name__ == "__main__":
     a = sys.argv[1:]; kind, out = a[0], a[1]
     opt = lambda k, d: a[a.index(k) + 1] if k in a else d
-    col = opt("--color", "y"); sz = int(opt("--size", {"ring": 360, "arrow": 300, "burst": 360, "marks": 160}[kind]))
+    col = opt("--color", "y"); sz = int(opt("--size", {"ring": 360, "arrow": 300, "burst": 360, "marks": 160, "lines": 200}[kind]))
     if kind == "ring": im = ring(sz, col)
     elif kind == "arrow": im = arrow(sz, col, "--flip" in a)
     elif kind == "burst": im = burst(sz, col, opt("--text", None))
-    else:
-        subtitle.render("{%s:%s}" % (col, opt("--text", "?!")), out, size=sz); im = None
-    if im: im.save(out)
+    elif kind == "lines": im = lines(sz, col)
+    else: im = marks(opt("--text", "?!"), col, sz, out)
+    im.save(out)
     print(out)
