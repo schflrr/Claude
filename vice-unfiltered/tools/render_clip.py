@@ -383,6 +383,11 @@ def main():
         ov = job["overlay"]; ovh = Image.open(resolve(ov["file"])).height * float(ov.get("width", 700)) / Image.open(resolve(ov["file"])).width
         oy0, oy1 = float(ov.get("y", 0.3)) * H - ovh / 2, float(ov.get("y", 0.3)) * H + ovh / 2
         ot0, ot1 = float(ov.get("from", 0)), float(ov.get("to", 1e9))
+        # owner rule 2026-12-03: one text at a time. No subtitle/caption while the hook box is up, anywhere on screen.
+        for e in job["events"]:
+            if e["type"] in ("subtitle", "caption") and e["from"] < ot1 and e["to"] > ot0:
+                raise SystemExit(f'double text: "{e["text"]}" ({e["from"]}-{e["to"]}s) shows while the hook box is up '
+                                 f'({ot0}-{ot1 if ot1 < 1e8 else "end"}s); end the hook first or drop the line')
         for st in stickers:
             st_h = Image.open(st["png"]).height; sy = float(st.get("y", 0.4)) * H
             if st["from"] < ot1 and st["to"] > ot0 and sy + st_h / 2 > oy0 - 12 and sy - st_h / 2 < oy1 + 12:

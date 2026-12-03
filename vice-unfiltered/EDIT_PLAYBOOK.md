@@ -80,6 +80,9 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 
 ## Captions, text and framing (phone first)
 - Hook caption box: white rounded TikTok box, black Montserrat, true and named (creator first). Over 20 s → first 5 s only.
+- **One text at a time, never repeated (owner, 2026-12-03):** no subtitle or caption while the hook box is up, anywhere on
+  screen. The hook covers the opening line on its own, then it goes and the subtitles start; a subtitle that would say
+  what the hook already says is dropped. `render_clip.py` refuses a job that breaks this.
 - **Subtitles (default style from 2026-12-03, owner's A–Z sheet):** built **letter by letter from the sheet itself**
   (owner's call: closer than any font). `tools/cut_letters.py` cut A–Z out of
   `assets/fonts/letters/REFERENCE_caption_font_AZ.webp` with the red glow removed; `tools/subtitle.py` spaces them
