@@ -49,6 +49,8 @@ watching, since I can't play video in real time.)
   stream label or inset is either fully in frame or fully out. Never include chat (slurs, usernames).
 - **The caption box never covers a meme face.** Hide the overlay (`"to"`) when a meme insert starts (Gator V5/V6).
 - **Stickers and overlays never sit on a face.** The freeze rose defaults to centre; set `rose_y` (about 0.87 in the blurred band) so it frames the reaction instead of covering it (Steve 04 V7).
+- **Deal-with-it glasses fit the eyes.** Measure the eye positions on the exact `freeze_src` frame (not a nearby one), use `fit` about 1.35 so the lenses cover the eyes, and let the tilt follow the head (Emiru 01 V7).
+- **Sounds never sit on a key line.** An ambush sting goes on the panic just before the line, so the line itself stays clear (Emiru 01 V7).
 - **Zooms land on the face.** Punch-ins centre on the streamer's face or the key object (zoom bug fixed 2026-12-02).
 - **Swears:** cut around them where possible. Game subtitles with swears get trimmed or blurred (Foltyn 08 starts
   0.1 s later). Slurs are never audible, whatever the creator says; quack versions exist (`really-quack`,
