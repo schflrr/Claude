@@ -90,7 +90,7 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 - **YouTube caption credit line (owner, 2026-12-03):** every YouTube description ends with a blank line and
   `Streamer: <channel name> @handle` (or `Streamers: A @a · B @b`, POV streamer first; no brackets, so YouTube's mention chip sits cleanly) for each streamer who appears.
   Handles must be verified from the channel itself and saved on the streamer record (studio `streamers/<id>.handles`);
-  never guess one. Verified: extra emily `@extraemily`, Emiru `@emiru`; Foltyn uses `@FoltynFamily` (campaign brief).
+  never guess one. Verified: extra emily `@extraemily`, Emiru `@emiru`, ArthurTV Plays `@ArthurTVPlays` (TikTok tag `@arthurtvlive`); Foltyn uses `@FoltynFamily` (campaign brief).
 - **Suggested Shorts hashtags (owner, 2026-12-03):** every YouTube card carries 5-6 hashtags picked for that clip
   (`exports.youtube.hashtags`), shown in their own box and appended to the copied caption. Order matters because YouTube
   shows the first 3 above the title: streamer tag first (POV streamer), then any campaign-required tags
