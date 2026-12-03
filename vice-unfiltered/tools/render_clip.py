@@ -248,7 +248,13 @@ def layout_filter(job, src_w, src_h):
         gx, gy, gw, gh = lay["gameplay"]
         face_h = int(lay.get("face_h", 640))
         game_h = H - face_h
-        return (f"[0:v]fps={fps},split[a][b];"
+        # optional "blur": [x,y,w,h] in source pixels, blurred inside the facecam before cropping (e.g. a chair logo)
+        pre = ""
+        if lay.get("blur"):
+            bx, by, bw, bh = lay["blur"]
+            pre = (f"[a]split[a1][a2];[a2]crop={bw}:{bh}:{bx}:{by},boxblur=14:3[bl];"
+                   f"[a1][bl]overlay={bx}:{by}[a];")
+        return (f"[0:v]fps={fps},split[a][b];" + pre +
                 f"[a]crop={fw}:{fh}:{fx}:{fy},scale={W}:{face_h}:force_original_aspect_ratio=increase,crop={W}:{face_h}[f];"
                 f"[b]crop={gw}:{gh}:{gx}:{gy},scale={W}:{game_h}:force_original_aspect_ratio=increase,crop={W}:{game_h}[g];"
                 f"[f][g]vstack,setsar=1")
@@ -385,8 +391,11 @@ def main():
         ot0, ot1 = float(ov.get("from", 0)), float(ov.get("to", 1e9))
         # owner rule 2026-12-03: one text at a time. No subtitle/caption while the hook box is up, anywhere on screen.
         for e in job["events"]:
-            if e["type"] in ("subtitle", "caption") and e["from"] < ot1 and e["to"] > ot0:
-                raise SystemExit(f'double text: "{e["text"]}" ({e["from"]}-{e["to"]}s) shows while the hook box is up '
+            # old white-box subtitles are stickers named *_s<N>.png; "text": true marks any other text sticker
+            is_text = e["type"] in ("subtitle", "caption") or (e["type"] == "sticker" and (
+                e.get("text") is True or re.search(r"_s\d+\.png$", os.path.basename(e.get("file", "")))))
+            if is_text and e["from"] < ot1 and e["to"] > ot0:
+                raise SystemExit(f'double text: "{e["text"] if isinstance(e.get("text"), str) else e.get("file")}" ({e["from"]}-{e["to"]}s) shows while the hook box is up '
                                  f'({ot0}-{ot1 if ot1 < 1e8 else "end"}s); end the hook first or drop the line')
         for st in stickers:
             st_h = Image.open(st["png"]).height; sy = float(st.get("y", 0.4)) * H

@@ -80,6 +80,13 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 
 ## Captions, text and framing (phone first)
 - Hook caption box: white rounded TikTok box, black Montserrat, true and named (creator first). Over 20 s → first 5 s only.
+- **Facecam streams = split layout (2026-12-03, after the Emiru reach review):** face full-width on top (`face_h` 800),
+  gameplay below with chat/sub goals/quest UI cropped out. Never the letterboxed 16:9 with a tiny cam. Hook box sits on
+  the seam (`y` 0.42) so it never covers the face. A logo inside the cam (chair, can, merch) gets `"blur": [x,y,w,h]`
+  in the layout rather than a crop that loses the head when they lean in.
+- **Reach rules for every first pass:** under 30 s, open on the face and the line that sets the stakes (no dark
+  walk-up), title/hook says the concrete surprising thing a stranger gets without knowing the game (a number, a
+  spider, "died and became THIS"); never "the monster"/"a statue" with no stakes. Two clips must not share footage.
 - **No double quacks (owner, 2026-12-03):** at most one quack per clip. Any other swear is cut out when the cut is
   clean (a breath either side, no jump in meaning), otherwise hard-muted under a short sound that fits that beat (e.g. a
   0.3 s ka-ching from `Money_SoundFX.mp3` on a money line), trimmed so it never covers the next word. Slurs stay muted always.
