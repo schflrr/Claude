@@ -83,8 +83,8 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 - **Subtitles (default style from 2026-12-03, owner's A–Z sheet):** built **letter by letter from the sheet itself**
   (owner's call: closer than any font). `tools/cut_letters.py` cut A–Z out of
   `assets/fonts/letters/REFERENCE_caption_font_AZ.webp` with the red glow removed; `tools/subtitle.py` spaces them
-  optically, centres and balances the lines. Digits and punctuation aren't on the sheet yet, so they use Barlow Black
-  Italic in the same treatment until the owner's symbol pack image arrives as a file. White by default; highlight only
+  optically, centres and balances the lines. Digits, punctuation and symbols are cut from the owner's symbol pack
+  (`tools/cut_symbols.py`, outline and 3D drop rebuilt to match the letters); only `:` falls back to Barlow Black Italic. White by default; highlight only
   the one or two words that carry the line: **yellow** = key word/claim, **red** = danger/fail/shock, **green** =
   money/numbers/win (tinted letters keep the black outline, plus a soft glow in their own colour).
   Job event: `{"type": "subtitle", "text": "IT SAYS I'M {r:SPOTTED}!", "from": .., "to": .., "y": 0.78}` (size = cap
@@ -92,7 +92,7 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   Placement rules above still apply.
 - **Symbol pack (owner's typography & symbol pack, 2026-12-03), in-video text only:** all symbols and punctuation come
   from the same font. Extra colours for the odd moment: `{b:}` blue, `{p:}` purple, `{k:}` pink, `{o:}` orange.
-  `tools/graphics.py` makes the pack's elements: hand-drawn ring, curved arrow (red/yellow), starburst (white or yellow,
+  `tools/graphics.py pack --name <element>` uses the elements cut from the pack (preferred; see ASSET_LIBRARY); the older drawn versions remain: hand-drawn ring, curved arrow (red/yellow), starburst (white or yellow,
   optional text like "NO WAY!"), "!!!", "??", "?!" marks with a white sticker edge, and yellow shout lines. Use one only to point at what the line is about (the
   spider, the counter, the number), about 1 s, never on a face, at most one or two per clip.
 - **This typography is for subtitles and in-video captions only. Thumbnails do not copy it:** each thumbnail keeps its

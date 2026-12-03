@@ -63,12 +63,18 @@ tone: no comedy SFX or meme inserts at all.
 | `stickers/deal_with_it_glasses.png` | Smug "I did it" freeze (deal_with_it event) |
 
 ## Fonts
-- `fonts/letters/A.png … Z.png`: the owner's A–Z caption sheet cut letter by letter (glow removed). Default subtitles.
+- `fonts/letters/A.png … Z.png` + `sym_<code>.png`: the owner's A–Z sheet and symbol pack cut glyph by glyph (glow
+  removed; digits and symbols get the letters' outline and drop). Default subtitles.
   Rebuild with `tools/cut_letters.py` from `fonts/letters/REFERENCE_caption_font_AZ.webp`.
 - `fonts/barlow-latin-900-italic.woff` (Barlow Black Italic, SIL OFL): fallback for digits and punctuation in subtitles
   (closest real font to the owner's A–Z sheet). Montserrat Black Italic is kept but retired for subtitles.
 
-## In-video graphics (`tools/graphics.py`, from the owner's symbol pack)
+## In-video graphics (cut from the owner's symbol pack: `assets/fonts/graphics/`, `tools/graphics.py pack --name …`)
+`arrow_red`, `arrow_yellow` (curved), `arrow_pink`, `arrow_yellow_straight`, `ring_red`, `ring_yellow`, `burst_white`,
+`burst_yellow`, `marks_excl` (!!!), `marks_q` (??), `marks_qexcl` (?!), `lines_yellow`. Rebuild with `tools/cut_symbols.py`.
+First used: yellow arrow on Steve's hairline (Steve 06 V6). The table below says which moment each kind fits.
+
+### Moments
 | Element | The moment it's for |
 |---|---|
 | `ring` red/yellow | Circle the thing the line is about (the spider, a number, a counter) |

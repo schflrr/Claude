@@ -12,8 +12,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, "assets/fonts/barlow-latin-900-italic.woff")
-COLORS = {"w": (255, 255, 255), "y": (255, 210, 26), "r": (255, 46, 46), "g": (59, 225, 90),
-          "b": (40, 200, 255), "p": (190, 70, 255), "k": (255, 70, 200), "o": (255, 140, 20)}
+COLORS = {"w": (255, 255, 255), "y": (255, 232, 0), "r": (255, 28, 28), "g": (56, 240, 40),  # sampled from
+          "b": (0, 222, 255), "p": (190, 40, 255), "k": (255, 40, 220), "o": (255, 128, 0)}  # the owner's pack
 
 
 def parse(text, upper=True):
@@ -122,11 +122,11 @@ def _glyph(ch):
     if ch in _cache: return _cache[ch]
     m = json.load(open(os.path.join(LETTERS, "metrics.json"))); cap = m["_cap"]
     if ch in m and len(ch) == 1:
-        g = m[ch]; k = cap / g["cap"]; im = Image.open(os.path.join(LETTERS, ch + ".png")).convert("RGBA")
+        g = m[ch]; k = cap / g["cap"]; im = Image.open(os.path.join(LETTERS, g.get("file", ch + ".png"))).convert("RGBA")
         if abs(k - 1) > 0.01: im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
         r = (im, g["base"] * k, g["body_x0"] * k, g["body_x1"] * k)
     else:
-        im, base = _font_glyph(ch, cap * (0.86 if ch in "0123456789$" else 1.0)); r = (im, base, cap * 0.05, im.width - cap * 0.12)
+        im, base = _font_glyph(ch, cap)  # only for characters missing from both sheets (e.g. ":"); r = (im, base, cap * 0.05, im.width - cap * 0.12)
     _cache[ch] = r; return r
 
 

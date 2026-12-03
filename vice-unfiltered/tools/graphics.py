@@ -3,6 +3,9 @@
 arrow, starburst (optionally with text), and punctuation bursts (!!! ?? ?!). Transparent PNGs for sticker events.
 Use sparingly, only to point at the thing a line is about (never on a face, never as decoration).
 
+python3 -I tools/graphics.py pack   out.png --name arrow_yellow [--size 260]   (cut from the pack: arrow_red,
+    arrow_yellow, arrow_pink, arrow_yellow_straight, ring_red, ring_yellow, burst_white, burst_yellow, marks_excl,
+    marks_q, marks_qexcl, lines_yellow; preferred)
 python3 -I tools/graphics.py ring   out.png [--color y|r] [--size 360]
 python3 -I tools/graphics.py arrow  out.png [--color y|r] [--size 300] [--flip]
 python3 -I tools/graphics.py burst  out.png [--color y|w] [--size 360] [--text "NO WAY!"]
@@ -93,11 +96,21 @@ def burst(sz, col, text=None):
     return im
 
 
+PACK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets/fonts/graphics")
+
+
+def pack(name, sz):
+    """Element cut from the owner's symbol pack (preferred over the drawn versions above)."""
+    im = Image.open(os.path.join(PACK, name + ".png")).convert("RGBA"); k = sz / max(im.size)
+    return im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]; kind, out = a[0], a[1]
     opt = lambda k, d: a[a.index(k) + 1] if k in a else d
-    col = opt("--color", "y"); sz = int(opt("--size", {"ring": 360, "arrow": 300, "burst": 360, "marks": 160, "lines": 200}[kind]))
-    if kind == "ring": im = ring(sz, col)
+    col = opt("--color", "y"); sz = int(opt("--size", {"pack": 260, "ring": 360, "arrow": 300, "burst": 360, "marks": 160, "lines": 200}[kind]))
+    if kind == "pack": im = pack(opt("--name", "arrow_yellow"), sz)
+    elif kind == "ring": im = ring(sz, col)
     elif kind == "arrow": im = arrow(sz, col, "--flip" in a)
     elif kind == "burst": im = burst(sz, col, opt("--text", None))
     elif kind == "lines": im = lines(sz, col)
