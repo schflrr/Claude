@@ -80,6 +80,9 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 
 ## Captions, text and framing (phone first)
 - Hook caption box: white rounded TikTok box, black Montserrat, true and named (creator first). Over 20 s → first 5 s only.
+- **No double quacks (owner, 2026-12-03):** at most one quack per clip. Any other swear is cut out when the cut is
+  clean (a breath either side, no jump in meaning), otherwise hard-muted under a short sound that fits that beat (e.g. a
+  0.3 s ka-ching from `Money_SoundFX.mp3` on a money line), trimmed so it never covers the next word. Slurs stay muted always.
 - **One text at a time, never repeated (owner, 2026-12-03):** no subtitle or caption while the hook box is up, anywhere on
   screen. The hook covers the opening line on its own, then it goes and the subtitles start; a subtitle that would say
   what the hook already says is dropped. `render_clip.py` refuses a job that breaks this.
