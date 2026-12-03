@@ -55,6 +55,10 @@ watching, since I can't play video in real time.)
 - **Swears:** cut around them where possible. Game subtitles with swears get trimmed or blurred (Foltyn 08 starts
   0.1 s later). Slurs are never audible, whatever the creator says; quack versions exist (`really-quack`,
   `really-clean`, `really-n-quack` for no-campaign only; `surprise-mother-quack` for campaigns).
+  Swears that can't be cut out get the `bleep` job event (`{"type": "bleep", "from": .., "to": ..}`): the original is
+  hard-muted for exactly that word and the quack plays on top (Steve 05 Pays Him).
+- **Never fake a before/after.** A glow-up clip needs the finished look on camera; if the footage stops mid-cut, make the
+  moments that are really there and ask the owner for the later timestamp (Steve haircut stream, 2026-12-03).
 
 ## Approved moves (use when a similar moment comes up)
 | Move | When it fits | First approved on |

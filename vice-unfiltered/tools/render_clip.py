@@ -573,8 +573,21 @@ def main():
         chunk[-fo:] *= np.linspace(1, 0, fo, dtype=np.float32)[:, None]
         orig[a0:a0 + ns] += chunk[: total_s - a0]
 
+    # bleeps: hard-mute the original over a swear (8 ms edges, so neighbouring words stay intact) + a quack on top
+    bleeps = []
+    for e in events:
+        if e["type"] == "bleep":
+            t0 = out_frame(fr(e["from"])) / fps + (e["from"] - fr(e["from"]) / fps)
+            t1 = t0 + (e["to"] - e["from"])
+            s0, s1 = round(t0 * SR), min(total_s, round(t1 * SR)); ed = int(0.008 * SR)
+            env = np.ones(s1 - s0 + 2 * ed, np.float32); env[ed:-ed] = 0
+            env[:ed] = np.linspace(1, 0, ed); env[-ed:] = np.linspace(0, 1, ed)
+            a, b = max(0, s0 - ed), min(total_s, s1 + ed)
+            orig[a:b] *= env[(a - (s0 - ed)):(a - (s0 - ed)) + (b - a)][:, None]
+            bleeps.append((t0, e.get("file", "mac-quack.mp3"), e.get("gain_db", -2), e.get("len"), None, "bleep"))
+            notes.append(f"Bleep {t0:.3f}-{t1:.3f}s output: original muted, {e.get('file', 'mac-quack.mp3')} on top")
     # sfx placements: (output_time_s, file, gain_db, max_len_s, duck_db)
-    places = []
+    places = list(bleeps)
     for p in pieces:
         e = p.get("ev")
         if p["kind"] == "insert_video" and e.get("audio", True):
