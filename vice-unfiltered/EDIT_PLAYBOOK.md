@@ -33,6 +33,11 @@ frame, nothing covering faces/action/overlays), and loudness around each beat (n
 Move, shorten, lower or remove anything that steps on a beat, then re-check. (This is the closest equivalent to
 watching, since I can't play video in real time.)
 
+Studio download copy: every card's download file must be **under 15 MB** (2-pass x264, bitrate sized to the runtime,
+AAC 192k), saved as `<name>_V<n>_upload_small.mp4`. The studio's save prompt fails on files over 16 MiB (owner hit this
+on Arthur 01, 2026-12-04). The full-quality master stays in the deliverables folder.
+SFX laid over a meme hold or freeze should land about level with the voice (-14 LUFS); at -6 gain they came out ~5 dB too quiet.
+
 ## Corrections he has given more than once (now defaults)
 - **Let the payoff land.** Hold the reaction/meme long enough. Crying Jordan was extended to ~4.3 s so the sad violin
   plays out (Sack Count V6); the Dexter sting was told to "play out a little more" (Gator V6). Default: a payoff sound plays
