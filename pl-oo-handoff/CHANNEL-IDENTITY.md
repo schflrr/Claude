@@ -30,7 +30,8 @@ Length: 60–90 s for Shorts (YouTube allows up to 3 min), 8–10 min for the lo
 Rules that stay:
 - One idea per video.
 - Every number gets a source, and claims stay OPEN until a person checks the source.
-- The style never depends on the 1–2 ChatGPT shots.
+- ChatGPT images: use them where they help. There's no fixed limit per video (owner, 5 Dec 2026), but the look still comes from the 3D scenes.
+- Arrows and circles: the channel's hand-drawn magenta arrows and circles (as in the thumbnails) are welcome on screen and in thumbnails wherever they point at the thing that matters.
 
 ### Five episode ideas in this format
 1. **What if gravity flipped for 1 second every minute?** The goal: keep a glass of water on the table for one hour.

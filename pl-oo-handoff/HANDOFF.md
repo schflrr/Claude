@@ -17,7 +17,7 @@ Read this first in a new session, then `MASTER-BRIEF.md` (the standing brief for
 - Don't touch `main` (Los Gueros) or the Lumevina scheduled task.
 - Claims stay OPEN until a person opens the source. Never invent sources. Never clone or synthesize Evelyn's voice.
 - QA before any push: -14 to -19 LUFS, true peak <= -1.4 dB, no freeze or flashing, captions = speech.
-- ChatGPT images: at most 1–2 shots per Short. The style must not depend on them.
+- ChatGPT images (PL): no hard limit per video; use them where they help (owner, 5 Dec 2026). The look still comes from the 3D scenes. Magenta hand-drawn arrows and circles are fine where they help.
 - Long films are always 4K (3840×2160), under 380 MB.
 - Keep chat replies short.
 
