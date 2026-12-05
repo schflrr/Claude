@@ -159,3 +159,7 @@ like composite.
 - Reaction/sports: Steveeeyyy 03 Sack Count V12, Steveeeyyy 02 Aura V11.
 - Sponsor (Puffco): Ben 01 First Dab V5, Ben 03 How Many Deaths V6.
 - Sad ending: Foltyn 01 Robbery V11, Foltyn 02 First Drive V9.
+
+## Download commands for the owner (owner, 2026-12-05)
+- The owner downloads on Windows PowerShell, in their clipping folder. Every set of download commands starts with the `cd` into that folder and **always ends with `explorer .`** in its own code block, so the folder opens and the files are easy to drag into chat.
+- YouTube needs `--cookies-from-browser firefox` (the bot check); Twitch doesn't. Audio for scouting: `-x --audio-format mp3 --audio-quality 32K`. HD sections: `-f "bv*[height<=1080]+ba/b" --merge-output-format mp4 --download-sections "*h:mm:ss-h:mm:ss"`.
