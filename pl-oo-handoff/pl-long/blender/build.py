@@ -7,9 +7,10 @@ SPP = int(os.environ.get("SPP", "96")); RES = float(os.environ.get("RES", "1.0")
 M = json.load(open(f"{EXP}/manifest.json")); os.makedirs(OUT, exist_ok=True); HERE = os.path.dirname(os.path.abspath(__file__))
 W0, H0, BL = M["W"], M["H"], M["block"]
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
-K = 10.0   # build at 10x so Cycles never works at sub-millimetre scale
+K = float(os.environ.get("K", "10"))   # build at 10x (the micro chapters at 1e4x) so Cycles never works at a tiny scale
 root = bpy.data.objects.new("root", None); sc.collection.objects.link(root)
 root.rotation_euler = (math.pi / 2, 0, 0); root.scale = (K, K, K)   # three.js is y-up; blender z-up
+if K > 10: root.location = (0, 0.0014 * K, 0)   # recentre on the key contact (three.js z=1.4 mm -> blender -y)
 rd = lambda k, dt: np.fromfile(f"{EXP}/bin/{k}.bin", dtype=dt)
 
 images = {}
@@ -28,7 +29,7 @@ def tex_node(nt, ref, uvn):
         nt.links.new(m2.outputs[0], cmb.inputs[axis])
     nt.links.new(cmb.outputs[0], t.inputs[0]); return t
 
-mats = {}; ghost_mats = []
+mats = {}; ghost_mats = []; fig_mats = []
 def material(mm, is_fig, name):
     key = json.dumps(mm, sort_keys=True) + str(is_fig) + name
     if key in mats: return mats[key]
@@ -71,7 +72,7 @@ def material(mm, is_fig, name):
             if l.to_socket == bs.inputs["Roughness"]: nt.links.remove(l)
         bs.inputs["Roughness"].default_value = 0.40
     if is_fig:   # modelling clay: soft subsurface, a waxy sheen, fine fingerprint-scale lumps on top of the pitted map
-        bs.inputs["Subsurface Weight"].default_value = 0.12; bs.inputs["Subsurface Radius"].default_value = (0.25, 0.35, 0.9); bs.inputs["Subsurface Scale"].default_value = 0.004 * K * 0.15
+        bs.inputs["Subsurface Weight"].default_value = 0.12; bs.inputs["Subsurface Radius"].default_value = (0.25, 0.35, 0.9); bs.inputs["Subsurface Scale"].default_value = 0.004 * K * 0.15; fig_mats.append(bs)
         bs.inputs["Roughness"].default_value = 0.68; bs.inputs["Specular IOR Level"].default_value = 0.3
         bs.inputs["Sheen Weight"].default_value = 0.04; bs.inputs["Sheen Roughness"].default_value = 0.6
         tc = nt.nodes.new("ShaderNodeTexCoord"); nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 9.0; nz.inputs["Detail"].default_value = 6; nz.inputs["Roughness"].default_value = 0.55
@@ -84,6 +85,10 @@ def material(mm, is_fig, name):
         if src: nt.links.new(src, hsv.inputs["Color"])
         else: hsv.inputs["Color"].default_value = col
         nt.links.new(hsv.outputs[0], bs.inputs["Base Color"]); nt.links.new(hsv.outputs[0], bs.inputs["Subsurface Radius"]) if False else None
+    if "Plane" in name and mm["metal"] == 1 and mm["bumpMap"]:   # the key's micro grooves: satin, so the figure doesn't read as two
+        for l in list(nt.links):
+            if l.to_socket == bs.inputs["Roughness"]: nt.links.remove(l)
+        bs.inputs["Roughness"].default_value = 0.6
     if mm["type"] == "MeshBasicMaterial":   # the ghost: flat, see-through by a per-frame factor
         out = nt.nodes["Material Output"]; em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Color"].default_value = col; em.inputs["Strength"].default_value = 0.8
         tr = nt.nodes.new("ShaderNodeBsdfTransparent"); mxs = nt.nodes.new("ShaderNodeMixShader"); mxs.name = "ghostmix"; mxs.inputs[0].default_value = 1 - mm["opacity"]
@@ -114,7 +119,7 @@ for x in M["meshes"]:
 
 # camera
 cd = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); cam.parent = root; sc.camera = cam
-cd.sensor_fit = "VERTICAL"; cd.sensor_height = 24.0; cd.dof.use_dof = True; cd.dof.aperture_fstop = FSTOP; cd.dof.aperture_blades = 7; cd.dof.aperture_ratio = 1.0
+cd.clip_end = 50.0 * K; cd.sensor_fit = "VERTICAL"; cd.sensor_height = 24.0; cd.dof.use_dof = True; cd.dof.aperture_fstop = FSTOP; cd.dof.aperture_blades = 7; cd.dof.aperture_ratio = 1.0
 # lights: the window sun (soft disc), plus the room as a dim gradient world
 L = M["light"]; sl = next(l for l in L if l["type"] == "DirectionalLight")
 sd = bpy.data.lights.new("sun", "SUN"); sd.energy = 4.2; sd.color = sl["color"]; sd.angle = math.radians(3.5)
@@ -181,7 +186,12 @@ def focus(i):
         fp = Vector(f["figPos"]); fp.y += 1.1 * f["figScale"]; d = (root.matrix_world @ fp - camw).length
     else:
         dg = bpy.context.evaluated_depsgraph_get(); dirv = cam.matrix_world.to_quaternion() @ Vector((0, 0, -1))
-        hit, loc, *_ = sc.ray_cast(dg, camw + dirv * cd.clip_start, dirv); d = (loc - camw).length if hit else 10.0
+        o0 = camw + dirv * cd.clip_start; hit = False
+        for _ in range(12):   # step past objects hidden in this frame (ghost, hidden figure)
+            hit, loc, nor, idx, ob, _m = sc.ray_cast(dg, o0, dirv)
+            if not hit or not ob.hide_render: break
+            o0 = loc + dirv * 1e-6
+        d = (loc - camw).length if hit else 10.0
     cd.dof.focus_distance = d
     real = d / K; cd.dof.aperture_fstop = FSTOP * max(1.0, (0.05 / max(real, 1e-7)) ** 0.6)   # keep macro shots from going all blur
 # render settings
@@ -199,15 +209,26 @@ if os.environ.get("DEVICE"):   # GPU render (e.g. DEVICE=OPTIX or CUDA on a rent
     for d in pr.devices: d.use = d.type != "CPU"
     cy.device = "GPU"; sc.render.threads_mode = "AUTO"; print("devices", [(d.name, d.type, d.use) for d in pr.devices], flush=True)
 import time
+def inside_objs():
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); cw = cam.matrix_world; o = cw.translation.copy(); q = cw.to_quaternion(); bad = set()
+    for dv in [(0, 0, -1), (1, 0, -1), (-1, 0, -1), (0, 1, -1), (0, -1, -1), (0, 0, 1), (0, 1, 0), (0, -1, 0)]:
+        d = (q @ Vector(dv)).normalized(); hit, loc, nor, idx, ob, _ = sc.ray_cast(dg, o + d * cd.clip_start, d)
+        if hit and nor.dot(d) > 0 and not ob.hide_render: bad.add(ob)
+    return bad
 def per_frame(i):
     f = F[i]
+    for o in objs.values(): o.visible_camera = True
+    for o in inside_objs():   # safety net: an object the camera ended up inside is hidden from the camera for this frame
+        if not o.name.startswith("fig"): o.visible_camera = False
     # micro chapters (shots 19-30): objects hundreds of times the figure's size (key, runner, chair...) cast no shadow, so the tiny
     # world keeps the window light it has in the approved previews instead of sitting in the key's real shade
-    figH = f["figScale"] * 1.75; micro = 19 <= f["shot"] <= 30
+    figH = f["figScale"] * 1.75; micro = 19 <= f["shot"] <= 33
+    camd = float(np.linalg.norm(np.array(f["cam"]["pos"]) - np.array(f["figPos"]))); lim = 150 * max(figH, camd)
+    for bs in fig_mats: bs.inputs["Subsurface Scale"].default_value = 0.004 * K * 0.15 * min(1.0, figH / 0.15)   # clay glow scales with the figure
     for k, o in objs.items():
         if k.startswith("fig") or not o.get("diag"): continue
         sz = o["diag"] * max(o.matrix_world.to_scale()) / K
-        o.visible_shadow = not (micro and sz > 150 * figH) and o.get("cast0", True)
+        o.visible_shadow = not (micro and sz > lim) and o.get("cast0", True)
     for m in ghost_mats: m.node_tree.nodes["ghostmix"].inputs[0].default_value = f.get("ghostOp", 0.18)
     if drop_obj is not None:
         v = drop_base.copy(); d = f.get("dent")

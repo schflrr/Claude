@@ -407,7 +407,7 @@ const insideKey = (p) => { const k = keyParts.a, m = k.material, sd = m.side; m.
   _rc.set(p, _up); _rc.near = 0; _rc.far = 0.01; const n = _rc.intersectObject(k, false).length; m.side = sd; return n % 2 === 1; };
 const aim = (pos, target, fov, fx = 0.5, fy = 0.5, roll = 0) => {
   pos = pos.clone(); const d0 = pos.distanceTo(target);   // never inside the nickel key (it lies flat; Cycles sees its inside): slide out toward -x
-  for (let i = 0; i < 400 && insideKey(pos); i++) pos.x -= Math.max(2e-9, d0 * 0.01);
+  for (let i = 0; i < 1500 && insideKey(pos); i++) pos.x -= Math.max(2e-9, d0 * 0.01 * (1 + i * 0.02));
   cam.position.copy(pos); cam.fov = fov; cam.up.set(0, 1, 0); cam.lookAt(target);
   const tv = Math.tan(fov * D2R / 2), th = tv * W / H; cam.rotateY(Math.atan((fx - 0.5) * 2 * th)); cam.rotateX(Math.atan((fy - 0.5) * 2 * tv)); if (roll) cam.rotateZ(roll * D2R);
   const d = pos.distanceTo(target); cam.near = Math.max(2e-8, d * 0.02); cam.far = Math.max(30, d * 100); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); return d;
@@ -533,7 +533,7 @@ const REACH = 0.00006;
 const DROP_STOP = (() => { const d = V(-0.0018 - DROP.x, 0, 0.0002 - DROP.z).normalize(); return V(DROP.x + d.x * (DROP_R * 0.97 + REACH), 0, DROP.z + d.z * (DROP_R * 0.97 + REACH)); })();
 const SQZ_IN = V(DROP.x - DROP_R - 0.00025, 0, 0.00022), SQZ_MID = V(DROP.x, 0, 0.00018), SQZ_OUT = V(DROP.x + DROP_R + 0.00020, 0, 0.00030);
 S[17] = (t, Hh) => { placeV(Hh, SEAM_E_LIP, -Math.PI / 2 + 0.2, { ...STAND, head: { x: 0.35 } });
-  shotCam(rel(SEAM_E_LIP, Hh, 2.6, 1.0, 1.8), V(SEAM_X, -0.0006, 0.0028), 40, 0.004); };
+  shotCam(V(SEAM_E_LIP.x - 0.0001, 0.0004, SEAM_E_LIP.z - 0.0015), V(SEAM_E_LIP.x - 0.00045, 0.0000, SEAM_E_LIP.z), 40, 0.004); };
 S[18] = (t, Hh) => { const w = walk(t, 305.5, SEAM_E_LIP, SQZ_IN, Hh); placeV(Hh, w.p, w.yaw, w.pose);
   const fp = fig.group.position; shotCam(V(fp.x - 0.0004, 0.0009, 0.0040), V(lerp(fp.x, DROP.x, 0.4), 0.0003, 0.0006), 46, 0.003); };
 // the hand: pressed in from 263.0 (dimple), stuck from 280.0, free at 309.0
@@ -569,7 +569,7 @@ S[25] = (t, Hh) => { flakeAt(t); const u = Math.min(1, Math.max(0, (t - 370.3) /
   const ramp0 = V(HAIR_W.x + 0.000006, 0, MT.z), top = V(HAIR_X, 2 * HAIR_R + 0.000002, MT.z);
   const p = u < 0.65 ? VL(ramp0, top, ease(u / 0.65)) : VL(top, HAIR_E, ease((u - 0.65) / 0.35));
   placeV(Hh, p, Math.PI / 2, u < 0.65 ? walkPose((t - 370.3) * 6, 0.35) : { armL: { z: 1.0 }, armR: { z: 1.0 }, lean: -0.2 });
-  shotCam(V(HAIR_X - 0.00003, 0.00012, MT.z + 0.00016), V(HAIR_X, 0.00004, MT.z), 40, 0.0003); };
+  shotCam(V(HAIR_X - 0.00003, 0.00012, MT.z - 0.00016), V(HAIR_X, 0.00004, MT.z), 40, 0.0003); };   // from the open side: the key covers +z here
 
 // cell chapter (4.6 um): the tile's low hills, a blood cell for scale (2D inset), a germ, the last steps to the key
 const P6 = HAIR_E.clone(), AT_KEY = V(MT.x - 0.0000019, 0, MT.z);
