@@ -165,6 +165,19 @@ Laying the set out at real scale showed that every walk after a shrink has to st
 |---|---|---|
 | 34 | 9:00–9:10 | "Real: the sizes of the coin, ant, drop, hair, cells, germs and light. Pretend: the shrinking, the countdown, the figure and the soft blur at the end." Credits and sources. |
 
+## Voice-over (the owner reads it; cold open only, 0:00–0:17)
+The only spoken part of the film. On-screen captions show these exact words. The score ducks under it.
+
+| Time | Line | Picture |
+|---|---|---|
+| 0:00.7 | "You dropped your keys." | The keys hit the tile |
+| 0:02.3 | "No problem. Just pick them up." | The figure looks down at them |
+| 0:04.4 | "Except… every ten seconds, you shrink." | The countdown ring drains; shrink 1 at 0:09.6 |
+| 0:10.6 | "Eight times shorter. Every time." | The figure, now toy-sized, beside the chair leg |
+| 0:13.3 | "Your keys are right there. Can you still get to them?" | The keys, far across the floor |
+
+Recording: a quiet room and a phone is fine. Read each line as its own take, with about 2 s of silence between lines. Use a calm, curious, slightly playful tone, as if telling a friend. WAV or the phone's voice memo, sent as is. Only the owner's own voice; no cloned or synthetic voices.
+
 ## Sound
 - Restrained original score with intimate practical sounds: keys on tile, cloth, a fibre brushing, the water's surface, the ant's footsteps barely audible.
 - Every shrink gets a low pulse and a beat of silence, and the countdown ticks for its last 3 s.

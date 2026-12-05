@@ -17,11 +17,14 @@ def font(px, wt=650):
 
 # exact on-screen copy, (in, out, text) in seconds; one thought per card, at most two lines
 COPY = [
-    (3, 8, "Every 10 seconds, you shrink."),
-    (11, 16, "Now you're 8 times shorter."),
+    # cold open: the owner's voice-over; these captions are the exact spoken words (see SCRIPT.md, "Voice-over")
+    (0.7, 2.2, "You dropped your keys."),
+    (2.3, 4.0, "No problem. Just pick them up."),
+    (4.4, 8.8, "Except… every 10 seconds,\nyou shrink."),
+    (10.6, 13.0, "Eight times shorter. Every time."),
+    (13.3, 16.8, "Your keys are right there.\nCan you still get to them?"),
     (20, 26, "The countdown stops\nwhile we look around."),
     (31, 36, "The floor is a long way down."),
-    (42, 47, "Can you get to your key?"),
     (62, 67, "Climbing down takes\nyour whole body."),
     (93, 99, "Now you're as tall as\na coin is wide."),
     (108, 113, "The shoe is as big as a house."),
