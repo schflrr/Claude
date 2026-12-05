@@ -10,3 +10,5 @@ blender/*.log
 previews/*-partial.mp4
 rough/
 pl-long/*.log
+blender/hyb/
+blender/asm/

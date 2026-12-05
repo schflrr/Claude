@@ -170,6 +170,10 @@ sc.render.fps = 30; sc.view_settings.view_transform = "AgX"; sc.view_settings.lo
 sc.render.image_settings.file_format = "PNG"; sc.render.film_transparent = False
 cy.film_exposure = 1.0
 sc.render.threads_mode = "FIXED"; sc.render.threads = int(os.environ.get("THREADS", "4"))
+if os.environ.get("DEVICE"):   # GPU render (e.g. DEVICE=OPTIX or CUDA on a rented card); same samples and settings as the CPU
+    pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = os.environ["DEVICE"]; pr.get_devices()
+    for d in pr.devices: d.use = d.type != "CPU"
+    cy.device = "GPU"; sc.render.threads_mode = "AUTO"; print("devices", [(d.name, d.type, d.use) for d in pr.devices], flush=True)
 import time
 SKIP = [(round(30.6 * 30), round(33.6 * 30)), (round(35.0 * 30), round(37.0 * 30))]   # ChatGPT plate shots
 for i in (ONLY or range(I0, I1)):
