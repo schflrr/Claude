@@ -20,6 +20,7 @@ Read this first in a new session, then `MASTER-BRIEF.md` (the standing brief for
 - ChatGPT images (PL): no hard limit per video; use them where they help (owner, 5 Dec 2026). The look still comes from the 3D scenes. Magenta hand-drawn arrows and circles are fine where they help.
 - Long films are always 4K (3840×2160), under 380 MB.
 - Keep chat replies short.
+- Prism requests (dashboard, thumbnails, uploads): this session can't reach Prism. Save any files to the repo, then reply straight away with a paste-ready message for the owner's original Claude account (raw GitHub links, which episode, "show me before deploying"). Don't attempt or explain.
 
 ## Where things stand
 ### The two Shorts (the mandate was "one Short per channel, then stop to assess")
