@@ -17,7 +17,7 @@ def pop():
             if tuple(it) not in claimed and not all(have(b) for b in it): claimed.add(tuple(it)); return it
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 def req(p, path, data=None, t=60):
-    r = urllib.request.Request(f"https://{p['id']}-8000.proxy.runpod.net{path}", data=data, headers={"X-Token": p["tok"]})
+    r = urllib.request.Request(f"https://{p['id']}-8000.proxy.runpod.net{path}", data=data, headers={"X-Token": p["tok"], "User-Agent": "curl/8.5.0"})
     with urllib.request.urlopen(r, timeout=t) as f: return f.read()
 def st(p):
     try: return json.loads(req(p, "/status"))
