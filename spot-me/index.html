@@ -16,25 +16,64 @@
 
 <header class="site-header">
   <div class="inner gutter container">
-    <a class="logo" href="#board"><span class="logo-dot" aria-hidden="true"></span>spot me</a>
+    <a class="logo" href="#feed"><span class="logo-dot" aria-hidden="true"></span>spot me</a>
     <div class="row" style="--row-gap: 8px">
       <nav class="tabs" aria-label="Views">
-        <a href="#board" data-view="board" aria-current="page">Board</a>
-        <a href="#mine" data-view="mine">My sessions</a>
+        <a href="#feed" data-view="feed" aria-current="page">Feed</a>
+        <a href="#board" data-view="board" data-also="mine">Sessions</a>
+        <a href="#you" data-view="you">Progress</a>
         <a href="#people" data-view="people">People <span class="tab-count" id="reqCount" hidden></span></a>
+        <a href="#mod" data-view="mod" data-mod-tab hidden>Moderate</a>
       </nav>
       <button type="button" class="btn btn-secondary btn-sm acct-btn" id="acctBtn">Sign in</button>
     </div>
   </div>
 </header>
-<p class="notice-bar gutter" id="demoBar" hidden>Demo · sample sessions, saved in this browser only</p>
+<p class="notice-bar gutter" id="demoBar" hidden>Demo · sample people and workouts, saved in this browser only</p>
 
 <main class="page-top" id="top">
   <div class="halftone-field" aria-hidden="true"><canvas id="field"></canvas></div>
 
+  <!-- ═══ FEED ═══ -->
+  <section id="view-feed" data-view-panel="feed">
+    <div class="hero hero-tight gutter container">
+      <p class="eyebrow">Training feed</p>
+      <h1 class="hero-title">Lift. Log it.<br>Get spotted.</h1>
+      <p class="lede">Log what you did. Connections give it a Spot and comment, and new bests update your stats and level.</p>
+      <div class="row"><button type="button" class="btn btn-brand" data-log>+ Log a workout</button><a class="btn btn-secondary" href="#board">Find a partner</a></div>
+    </div>
+    <div class="gutter container feed-layout">
+      <aside class="feed-side"><div class="card week-card" id="weekCard"></div></aside>
+      <div class="feed-main">
+        <div class="seg" id="feedTabs" role="group" aria-label="Feed sections">
+          <button type="button" data-tab="feed" aria-pressed="true">Feed</button>
+          <button type="button" data-tab="boards" aria-pressed="false">Leaderboards</button>
+          <button type="button" data-tab="challenges" aria-pressed="false">Challenges</button>
+        </div>
+        <div id="feedPane">
+          <div class="chip-row" id="feedScope" role="toolbar" aria-label="Whose workouts"></div>
+          <ul class="cards" id="feedList"></ul>
+        </div>
+        <div id="boardsPane" hidden>
+          <div class="chip-row" id="lbMetric" role="toolbar" aria-label="Leaderboard"></div>
+          <div class="chip-row" id="lbFilter" role="toolbar" aria-label="Who to compare"></div>
+          <p class="small muted" id="lbBlurb"></p>
+          <ol class="card lb-list" id="lbList"></ol>
+        </div>
+        <div id="challengesPane" hidden>
+          <h2 class="h3" id="chHead">Challenges</h2>
+          <p class="small muted">Everyone's in. Progress counts from the workouts you log this month.</p>
+          <p class="small" id="chSignedOut" hidden><button type="button" class="link-btn" data-open-signin>Sign in</button> to track your progress.</p>
+          <ul class="cards ch-list" id="chList"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ═══ BOARD ═══ -->
-  <section id="view-board" data-view-panel="board">
+  <section id="view-board" data-view-panel="board" hidden>
     <div class="hero gutter container">
+      <nav class="seg sub-seg" aria-label="Sessions"><a href="#board" aria-current="page">Open sessions</a><a href="#mine">My sessions</a></nav>
       <p class="eyebrow">Lifting-partner club</p>
       <h1 class="hero-title">Lift with someone<br>at your level.</h1>
       <p class="lede">Post when and where you're training. People at a similar level tap Spot me and join you.</p>
@@ -72,6 +111,7 @@
   <!-- ═══ MY SESSIONS ═══ -->
   <section id="view-mine" data-view-panel="mine" hidden>
     <div class="hero gutter container">
+      <nav class="seg sub-seg" aria-label="Sessions"><a href="#board">Open sessions</a><a href="#mine" aria-current="page">My sessions</a></nav>
       <p class="eyebrow">My sessions</p>
       <h1 class="h1">Hosting and joined</h1>
       <p class="lede">Everything you're hosting or have joined, soonest first. Add any of them to your calendar.</p>
@@ -97,16 +137,73 @@
   <section id="view-people" data-view-panel="people" hidden>
     <div class="hero gutter container">
       <p class="eyebrow">People</p>
-      <h1 class="h1">Your connections</h1>
-      <p class="lede">Connect with people you've lifted with. Once you're both in, you can see each other's stats and the contact line each of you chose to share.</p>
+      <h1 class="h1">Connections and messages</h1>
+      <p class="lede">Connect with people you've lifted with. Once you're both in, you can message, see each other's stats and the contact line each of you chose to share.</p>
     </div>
     <div class="board gutter container">
       <div id="peopleSignedOut" hidden><div class="empty"><h3>Sign in to connect</h3><p class="muted small">Tap any host or partner on the board to see their level and send a request.</p><button type="button" class="btn btn-primary" data-open-signin>Sign in</button></div></div>
       <div id="peopleSignedIn" class="stack" style="--stack-gap:28px" hidden>
+        <div class="stack" style="--stack-gap:12px" id="inboxWrap" hidden><h2 class="h3">Messages</h2><ul class="cards" id="inboxList"></ul></div>
         <div class="stack" style="--stack-gap:12px" id="peopleIncomingWrap"><h2 class="h3">Requests</h2><ul class="cards" id="peopleIncoming"></ul></div>
         <div class="stack" style="--stack-gap:12px"><h2 class="h3">Connected</h2><ul class="cards" id="peopleConnected"></ul></div>
         <div class="stack" style="--stack-gap:12px" id="peopleOutgoingWrap"><h2 class="h3">Sent</h2><ul class="cards" id="peopleOutgoing"></ul></div>
       </div>
+    </div>
+  </section>
+  <!-- ═══ PROGRESS ═══ -->
+  <section id="view-you" data-view-panel="you" hidden>
+    <div class="hero hero-tight gutter container">
+      <p class="eyebrow">Progress</p>
+      <h1 class="h1" id="youName">Your progress</h1>
+      <div class="row" id="youBadges"></div>
+      <div class="row"><button type="button" class="btn btn-brand" data-log>+ Log a workout</button><button type="button" class="btn btn-secondary" data-open-profile-btn>Profile, stats &amp; settings</button></div>
+    </div>
+    <div class="board gutter container">
+      <div id="youSignedOut" hidden><div class="empty"><h3>Sign in to track your training</h3><p class="muted small">Your weekly totals, lift progress, training calendar and personal records live here.</p><button type="button" class="btn btn-primary" data-open-signin>Sign in</button></div></div>
+      <div id="youIn" class="stack" style="--stack-gap:20px" hidden>
+        <div class="card demo-fill" id="demoFill" hidden><p class="small"><b>Demo:</b> your charts fill in as you log. Want to see them with six weeks of sample training in your name?</p><button type="button" class="btn btn-secondary btn-sm" id="demoFillBtn">Fill with sample history</button></div>
+        <div class="tiles" id="youTiles"></div>
+        <div class="card chart-card">
+          <div class="chart-head"><h2 class="h3">Weekly totals</h2><div class="chip-row chip-row-sm" id="wkMetric" role="toolbar" aria-label="Measure"></div></div>
+          <div class="chart" id="wkChart"></div>
+          <details class="numbers"><summary>See the numbers</summary><table class="num-table" id="wkTable"></table></details>
+        </div>
+        <div class="card chart-card" id="liftCard">
+          <div class="chart-head"><h2 class="h3">Lift progress</h2><label class="sr-only" for="liftPick">Lift</label><select class="field field-sm" id="liftPick"></select></div>
+          <div class="chart" id="liftChart"></div>
+          <p class="small muted" id="liftNote"></p>
+          <details class="numbers"><summary>See the numbers</summary><table class="num-table" id="liftTable"></table></details>
+        </div>
+        <div class="two-up">
+          <div class="card chart-card">
+            <h2 class="h3">Training calendar</h2>
+            <div class="chart cal-wrap" id="calWrap"><div class="cal-days" aria-hidden="true"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span>S</span></div><div class="cal-grid" id="calGrid" role="group" aria-label="Training days, last 12 weeks"></div></div>
+            <div class="cal-legend small muted"><span>Rest</span><span class="cal-cell s0"></span><span class="cal-cell s1"></span><span class="cal-cell s2"></span><span class="cal-cell s3"></span><span class="cal-cell s4"></span><span>90+ min</span></div>
+            <p class="small muted" id="calNote"></p>
+          </div>
+          <div class="card chart-card">
+            <h2 class="h3">Best lifts</h2>
+            <div class="stat-list" id="bestList"></div>
+            <h3 class="label" style="margin-top:12px">Recent records</h3>
+            <ul class="pr-list" id="prList"></ul>
+          </div>
+        </div>
+        <h2 class="h3">Your workouts</h2>
+        <ul class="cards" id="youList"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ MODERATE ═══ -->
+  <section id="view-mod" data-view-panel="mod" hidden>
+    <div class="hero hero-tight gutter container">
+      <p class="eyebrow">Moderators</p>
+      <h1 class="h1">Open reports</h1>
+      <p class="lede">Newest first. One decision closes every report on the same thing. Hidden items disappear for everyone; banned members can read but not post.</p>
+    </div>
+    <div class="board gutter container">
+      <div id="modNo" class="empty" hidden><h3>Moderators only</h3><p class="muted small">This page is for the Spot Me moderators.</p></div>
+      <ul class="cards" id="modList"></ul>
     </div>
   </section>
 </main>
@@ -114,7 +211,7 @@
 <footer class="site-footer">
   <div class="gutter container">
     <div class="cols">
-      <div><h3>Spot Me</h3><ul class="footer-links"><li><a href="#board">Board</a></li><li><a href="#mine">My sessions</a></li></ul></div>
+      <div><h3>Spot Me</h3><ul class="footer-links"><li><a href="#feed">Feed</a></li><li><a href="#board">Sessions</a></li><li><a href="#you">Progress</a></li></ul></div>
       <div><h3>Levels</h3><ul class="footer-links" id="footLevels"></ul></div>
       <div><h3>Safety</h3><p class="small muted" style="margin-top:8px">Meet inside the gym. Use a spotter on heavy lifts. Report anything that feels off: every card has a Report button.</p></div>
     </div>
@@ -240,6 +337,12 @@
 
     <div class="field-group"><label class="label" for="prContact">Contact for connections <span class="muted" style="font-weight:400">(optional)</span></label><input class="field" id="prContact" maxlength="80" placeholder="e.g. Instagram handle or a number"><span class="hint">Only people you've connected with see this. Never shown on the board.</span></div>
 
+    <fieldset class="settings"><legend class="label">Settings</legend>
+      <label class="switch-row"><span><b>Emails</b><span class="hint">Join notices, session reminders, connection requests and a nudge when a message is waiting. Sign-in links always arrive.</span></span><input type="checkbox" class="switch" id="setEmail"></label>
+      <label class="switch-row" id="setModRow" hidden><span><b>Moderator view (demo)</b><span class="hint">Try the moderator tools with sample reports.</span></span><input type="checkbox" class="switch" id="setMod"></label>
+      <div class="danger-row"><span><b>Delete my account</b><span class="hint">Removes your profile, stats, workouts, comments, messages and connections. Sessions you're hosting are called off and partners are told.</span></span><button type="button" class="btn btn-ghost btn-sm danger" id="deleteAcct">Delete account</button></div>
+    </fieldset>
+
     <p class="form-error" id="profileError" role="alert"></p>
     <div class="sheet-foot">
       <button type="button" class="btn btn-ghost" id="signoutBtn">Sign out</button>
@@ -253,6 +356,7 @@
   <div class="sheet-inner">
     <div class="sheet-head"><h2 class="h2" id="memberName"></h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <div id="memberBody" class="stack" style="--stack-gap:16px"></div>
+    <div id="memberTrain" class="stack" style="--stack-gap:12px"></div>
   </div>
 </dialog>
 
@@ -290,13 +394,82 @@
   </form>
 </dialog>
 
+<!-- ═══ + : LOG OR POST ═══ -->
+<dialog class="sheet" id="createSheet" aria-labelledby="createTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head"><h2 class="h2" id="createTitle">What are you doing?</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <button type="button" class="create-opt" data-create-log><b>Log a workout</b><span class="small muted">Lifts, sets and reps, or a run, ride or row. New bests update your stats.</span></button>
+    <button type="button" class="create-opt" data-create-post><b>Post a session</b><span class="small muted">Say when and where you're lifting so someone at your level can join.</span></button>
+  </div>
+</dialog>
+
+<!-- ═══ LOG A WORKOUT ═══ -->
+<dialog class="sheet" id="logSheet" aria-labelledby="logTitle">
+  <form class="sheet-inner" id="logForm" novalidate>
+    <div class="sheet-head"><h2 class="h2" id="logTitle">Log a workout</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <p class="small muted">Add what you did. A new best on bench, squat, deadlift, curl, your run pace or your longest cardio updates your profile stats.</p>
+    <fieldset><legend class="label">Lifts</legend>
+      <div class="stack" style="--stack-gap:10px" id="lgLifts"></div>
+      <p class="small muted" id="lgLiftsEmpty">No lifts yet. New exercises start from your last numbers.</p>
+      <label class="sr-only" for="lgAddLift">Add an exercise</label><select class="field" id="lgAddLift"></select>
+    </fieldset>
+    <fieldset><legend class="label">Cardio</legend>
+      <div class="stack" style="--stack-gap:10px" id="lgCardio"></div>
+      <p class="small muted" id="lgCardioEmpty">No cardio yet.</p>
+      <label class="sr-only" for="lgAddCardio">Add cardio</label><select class="field" id="lgAddCardio"></select>
+    </fieldset>
+    <fieldset><legend class="label">Day</legend><div class="day-strip" id="lgDays" role="radiogroup" aria-label="Day"></div></fieldset>
+    <div class="two-col">
+      <div class="field-group"><label class="label" for="lgTitle">Title <span class="muted" style="font-weight:400">(optional)</span></label><input class="field" id="lgTitle" maxlength="60" placeholder="e.g. Leg day"></div>
+      <div class="field-group"><label class="label" for="lgMinutes">Time (min)</label><input class="field" id="lgMinutes" type="number" inputmode="numeric" min="1" max="600" placeholder="60"></div>
+    </div>
+    <div class="field-group"><label class="label" for="lgGym">Gym <span class="muted" style="font-weight:400">(optional)</span></label><input class="field" id="lgGym" maxlength="60" autocomplete="off"></div>
+    <fieldset><legend class="label">How did it feel?</legend><div class="choice-row" id="lgFeel" role="radiogroup" aria-label="How did it feel"></div></fieldset>
+    <fieldset><legend class="label">Trained with</legend><div class="choice-row" id="lgWith" role="group" aria-label="Trained with"></div></fieldset>
+    <div class="field-group"><label class="label" for="lgNotes">Notes <span class="muted" style="font-weight:400">(optional)</span></label><textarea class="field" id="lgNotes" maxlength="500" rows="2" placeholder="How it went, what's next"></textarea></div>
+    <fieldset><legend class="label">Who can see it</legend><div class="choice-row" id="lgVis" role="radiogroup" aria-label="Who can see it"></div><span class="hint" id="lgVisHint"></span></fieldset>
+    <p class="form-error" id="lgError" role="alert"></p>
+    <div class="sheet-foot"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-brand" id="lgSubmit">Save workout</button></div>
+  </form>
+</dialog>
+
+<!-- ═══ ONE WORKOUT + COMMENTS ═══ -->
+<dialog class="sheet" id="workoutSheet" aria-labelledby="workoutTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head"><h2 class="h2" id="workoutTitle">Workout</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div id="workoutBody" class="stack" style="--stack-gap:16px"></div>
+    <form class="comment-form" id="wcForm" novalidate>
+      <label class="sr-only" for="wcText">Add a comment</label>
+      <input class="field" id="wcText" maxlength="280" placeholder="Add a comment" autocomplete="off">
+      <button type="submit" class="btn btn-primary btn-sm" id="wcSend">Post</button>
+    </form>
+    <p class="form-error" id="wcError" role="alert"></p>
+    <p class="small muted" id="wcSignedOut" hidden><button type="button" class="link-btn" data-open-signin>Sign in</button> to comment.</p>
+  </div>
+</dialog>
+
+<!-- ═══ MESSAGES ═══ -->
+<dialog class="sheet" id="msgSheet" aria-labelledby="msgName">
+  <div class="sheet-inner msg-inner">
+    <div class="sheet-head"><h2 class="h2" id="msgName">Message</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <ul class="msg-list" id="msgList" aria-live="polite"></ul>
+    <form class="comment-form" id="msgForm" novalidate>
+      <label class="sr-only" for="msgText">Message</label>
+      <textarea class="field" id="msgText" maxlength="500" rows="1" placeholder="Message" autocomplete="off"></textarea>
+      <button type="submit" class="btn btn-brand btn-sm" id="msgSend">Send</button>
+    </form>
+    <p class="small muted" id="msgClosed" hidden>You're no longer connected, so you can't send messages here.</p>
+    <p class="form-error" id="msgError" role="alert"></p>
+  </div>
+</dialog>
+
 <!-- phone navigation: a bottom tab bar, like most fitness apps -->
 <nav class="bottom-nav" aria-label="Views">
-  <a href="#board" data-view="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Board</a>
-  <a href="#mine" data-view="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Sessions</a>
-  <button type="button" class="bottom-post" data-bottom-post aria-label="Post a session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <a href="#feed" data-view="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Feed</a>
+  <a href="#board" data-view="board" data-also="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Sessions</a>
+  <button type="button" class="bottom-post" data-bottom-post aria-label="Log a workout or post a session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <a href="#people" data-view="people"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/></svg>People<span class="tab-count" data-req-count hidden></span></a>
-  <button type="button" data-bottom-me><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6.5 8-6.5s7.2 2.5 8 6.5"/></svg><span data-me-label>You</span></button>
+  <a href="#you" data-view="you" data-bottom-me><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span data-me-label>You</span></a>
 </nav>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

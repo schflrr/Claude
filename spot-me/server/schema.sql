@@ -93,7 +93,7 @@ create index if not exists lift_messages_unread on lift_messages (recipient_id) 
 create table if not exists lift_reports (
   id            uuid primary key default gen_random_uuid(),
   reporter_id   uuid not null references lifters (id) on delete cascade,
-  subject_type  text not null check (subject_type in ('session', 'lifter', 'message')),
+  subject_type  text not null check (subject_type in ('session', 'lifter', 'workout', 'comment', 'message')),
   subject_id    uuid not null,
   reason        text not null check (length(reason) between 1 and 80),
   details       text not null default '' check (length(details) <= 280),
@@ -104,6 +104,52 @@ create table if not exists lift_reports (
   unique (reporter_id, subject_type, subject_id)          -- one report per person per thing
 );
 create index if not exists lift_reports_open on lift_reports (status, created_at);
+
+-- ── the training log ──
+-- lifts and cardio are checked in code (js/workouts.js, shared with the page) and stored as jsonb:
+--   lifts  [{ ex: "bench", sets: [{ reps: 5, kg: 100 }] }]     cardio [{ ex: "run", km: 5.2, sec: 1530 }]
+-- volume_kg / distance_km / minutes are worked out on save, for leaderboards without unpacking jsonb.
+create table if not exists workouts (
+  id            uuid primary key default gen_random_uuid(),
+  lifter_id     uuid not null references lifters (id) on delete cascade,
+  title         text not null check (length(title) between 1 and 60),
+  kind          text not null check (kind in ('lift', 'cardio', 'mixed')),
+  done_on       date not null,
+  tz            text not null default 'UTC',
+  duration_min  int check (duration_min between 1 and 600),
+  gym           text not null default '' check (length(gym) <= 60),
+  notes         text not null default '' check (length(notes) <= 500),
+  feel          int check (feel between 1 and 5),
+  visibility    text not null default 'connections' check (visibility in ('everyone', 'connections', 'only_me')),
+  lifts         jsonb not null default '[]'::jsonb,
+  cardio        jsonb not null default '[]'::jsonb,
+  with_ids      uuid[] not null default '{}',              -- tagged connections (a partner session, logged once)
+  prs           jsonb not null default '[]'::jsonb,        -- records it set when it was logged
+  volume_kg     int not null default 0,
+  distance_km   numeric(8,2) not null default 0,
+  minutes       int not null default 0,
+  hidden_at     timestamptz,                               -- by reports or a moderator
+  created_at    timestamptz not null default now()
+);
+create index if not exists workouts_lifter on workouts (lifter_id, done_on desc);
+create index if not exists workouts_feed on workouts (created_at desc) where hidden_at is null and visibility <> 'only_me';
+create index if not exists workouts_week on workouts (done_on) where hidden_at is null;
+
+create table if not exists workout_spots (               -- "Spot": a quick nod on someone's workout
+  workout_id  uuid not null references workouts (id) on delete cascade,
+  lifter_id   uuid not null references lifters (id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (workout_id, lifter_id)
+);
+create table if not exists workout_comments (
+  id          uuid primary key default gen_random_uuid(),
+  workout_id  uuid not null references workouts (id) on delete cascade,
+  lifter_id   uuid not null references lifters (id) on delete cascade,
+  body        text not null check (length(body) between 1 and 280),
+  hidden_at   timestamptz,
+  created_at  timestamptz not null default now()
+);
+create index if not exists workout_comments_workout on workout_comments (workout_id, created_at);
 
 -- ── plumbing (same as Lumevina) ──
 create table if not exists sent_messages (
@@ -127,10 +173,21 @@ alter table lift_partners  enable row level security;
 alter table lift_reports   enable row level security;
 alter table lift_connections enable row level security;
 alter table lift_messages  enable row level security;
+alter table workouts       enable row level security;
+alter table workout_spots  enable row level security;
+alter table workout_comments enable row level security;
 alter table sent_messages  enable row level security;
 alter table request_log    enable row level security;
 drop policy if exists "own profile" on lifters;
 create policy "own profile" on lifters for select using (auth.uid() = id);
+
+-- ── upgrading a database made from an earlier version of this file ──
+-- ("create table if not exists" leaves old tables alone, so new columns and wider checks are added here)
+alter table lifters       add column if not exists role text not null default 'member';
+alter table lift_sessions add column if not exists lat double precision;
+alter table lift_sessions add column if not exists lng double precision;
+alter table lift_reports drop constraint if exists lift_reports_subject_type_check;
+alter table lift_reports add constraint lift_reports_subject_type_check check (subject_type in ('session', 'lifter', 'workout', 'comment', 'message'));
 
 -- ── the three writes that must not race ──
 
@@ -143,10 +200,10 @@ begin
   if exists (select 1 from lift_sessions where host_id = p_host and status = 'open' and hidden_at is null and starts_at > now()) then
     return jsonb_build_object('reason', 'open_exists');
   end if;
-  insert into lift_sessions (host_id, level, gym, date, start_min, tz, starts_at, focus, partners_wanted, note, open_to)
+  insert into lift_sessions (host_id, level, gym, date, start_min, tz, starts_at, focus, partners_wanted, note, open_to, lat, lng)
   values (p_host, p_row->>'level', p_row->>'gym', (p_row->>'date')::date, (p_row->>'start_min')::int, p_row->>'tz',
           (p_row->>'starts_at')::timestamptz, p_row->>'focus', (p_row->>'partners_wanted')::int, coalesce(p_row->>'note', ''),
-          coalesce(p_row->>'open_to', 'everyone'))
+          coalesce(p_row->>'open_to', 'everyone'), (p_row->>'lat')::double precision, (p_row->>'lng')::double precision)
   returning id into new_id;
   return jsonb_build_object('id', new_id);
 end $$;
@@ -185,7 +242,7 @@ begin
   update lift_sessions set level = p_row->>'level', gym = p_row->>'gym', date = (p_row->>'date')::date,
     start_min = (p_row->>'start_min')::int, starts_at = (p_row->>'starts_at')::timestamptz, focus = p_row->>'focus',
     partners_wanted = (p_row->>'partners_wanted')::int, note = coalesce(p_row->>'note', ''),
-    open_to = coalesce(p_row->>'open_to', 'everyone'), updated_at = now()
+    open_to = coalesce(p_row->>'open_to', 'everyone'), lat = (p_row->>'lat')::double precision, lng = (p_row->>'lng')::double precision, updated_at = now()
   where id = p_session;
   return 'ok';
 end $$;

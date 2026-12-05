@@ -47,7 +47,7 @@ await test("visitors can read the board, but not post", async () => {
 
 await test("first signed-in call creates the member from their sign-in name", async () => {
   const r = await call("board", {}, "tok-a");
-  assert.deepEqual(r.me, { id: A, name: "Alex Rivera", level: null, sex: null, stats: {}, contact: "" });
+  assert.deepEqual(r.me, { id: A, name: "Alex Rivera", level: null, sex: null, stats: {}, contact: "", role: "member", email_ok: true });
   const c = await call("board", {}, "tok-c");
   assert.equal(c.me.name, "cal");
 });

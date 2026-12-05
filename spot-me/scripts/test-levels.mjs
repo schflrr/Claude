@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assess, tierFor, checkStats, parseMile, fmtMile, bodyFatLabel, toKg } from "../js/standards.js";
+import { checkWorkout, e1rm, summarize, findPRs, statsFrom, weeks, streak, weekStart, parseDuration, fmtDuration, challengeProgress, boardScore, liftSeries, addDays } from "../js/workouts.js";
 import { estimateLevel, isNear, checkSession, contactIn, whenLabel, instantIn, shortName, matches, openCounts, upcoming, checkName } from "../js/levels.js";
 
 let passed = 0;
@@ -16,6 +17,9 @@ test("browser and server use the same rules file", () => {
   const c = readFileSync(new URL("../js/standards.js", import.meta.url), "utf8");
   const d = readFileSync(new URL("../server/functions/_shared/standards.js", import.meta.url), "utf8");
   assert.equal(c, d, "copy js/standards.js to server/functions/_shared/standards.js");
+  const e = readFileSync(new URL("../js/workouts.js", import.meta.url), "utf8");
+  const f = readFileSync(new URL("../server/functions/_shared/workouts.js", import.meta.url), "utf8");
+  assert.equal(e, f, "copy js/workouts.js to server/functions/_shared/workouts.js");
 });
 
 test("standards: split by sex and scaled by bodyweight", () => {
@@ -97,6 +101,40 @@ test("names, filters, counts", () => {
   assert.ok(matches(s, "advanced", "dev", null)); assert.ok(matches(s, "all", "pull", null)); assert.ok(!matches(s, "beginner", "", null));
   assert.equal(openCounts([s, { ...s, partners: [] }]).advanced, 1, "full sessions aren't open");
   assert.equal(upcoming([{ starts_at: "2000-01-01T00:00:00Z" }, s]).length, 1, "past sessions hidden");
+});
+
+test("workouts: checking, estimated max, records, stats and weekly totals", () => {
+  const now = new Date("2026-12-05T15:00:00Z"), opt = { tz: "UTC", now };
+  const ok = checkWorkout({ done_on: "2026-12-05", lifts: [{ ex: "squat", sets: [{ reps: 5, kg: 100 }, { reps: "", kg: "" }].slice(0, 1) }], cardio: [{ ex: "run", km: 5, sec: 1500 }] }, opt);
+  assert.equal(ok.ok, true); assert.equal(ok.value.kind, "mixed"); assert.equal(ok.value.title, "Lift + run"); assert.equal(ok.value.duration_min, 25); assert.equal(ok.value.visibility, "connections");
+  assert.match(checkWorkout({ done_on: "2026-12-06", cardio: [{ ex: "run", km: 5, sec: 1500 }] }, opt).reason, /hasn't happened/);
+  assert.match(checkWorkout({ done_on: "2026-12-05", lifts: [{ ex: "squat", sets: [{ reps: 5, kg: 0 }] }] }, opt).reason, /add the weight/);
+  assert.equal(checkWorkout({ done_on: "2026-12-05", lifts: [{ ex: "pullup", sets: [{ reps: 8, kg: 0 }] }] }, opt).ok, true, "bodyweight moves need no weight");
+  assert.match(checkWorkout({ done_on: "2026-12-05", cardio: [{ ex: "run", km: 10, sec: 600 }] }, opt).reason, /world record/);
+  assert.match(checkWorkout({ done_on: "2026-12-05", visibility: "everyone", notes: "dm me @lifter", cardio: [{ ex: "walk", km: 2, sec: 1500 }] }, opt).reason, /Contact/);
+  assert.equal(checkWorkout({ done_on: "2026-12-05", visibility: "only_me", notes: "dm me @lifter", cardio: [{ ex: "walk", km: 2, sec: 1500 }] }, opt).ok, true, "private notes can hold anything");
+  assert.equal(e1rm(100, 1), 100); assert.equal(e1rm(100, 5), 116.7); assert.equal(e1rm(100, 15), null);
+  const w = (d, kg, reps = 5) => ({ done_on: d, lifts: [{ ex: "bench", sets: [{ reps, kg }] }], cardio: [] });
+  assert.equal(summarize(w("2026-12-01", 100)).volume, 500);
+  assert.deepEqual(findPRs(w("2026-12-02", 100), []), []);
+  assert.deepEqual(findPRs(w("2026-12-02", 105), [w("2026-12-01", 100)]).map((p) => [p.ex, p.value]), [["bench", 122.5]]);
+  assert.deepEqual(findPRs(w("2026-12-02", 95), [w("2026-12-01", 100)]), []);
+  const runs = (km, sec) => ({ done_on: "2026-12-03", lifts: [], cardio: [{ ex: "run", km, sec }] });
+  assert.deepEqual(findPRs(runs(6, 1800), [runs(5, 1600)]).map((p) => p.type).sort(), ["distance", "pace"]);
+  assert.deepEqual(statsFrom(w("2026-12-02", 100), { bench: 120 }), {}, "only improvements");
+  assert.deepEqual(statsFrom(w("2026-12-02", 100), { bench: 110 }), { bench: 116.7 });
+  assert.deepEqual(statsFrom(runs(5, 1500), { mile: 600, cardio: 20 }), { mile: 483, cardio: 25 });
+  assert.equal(weekStart("2026-12-05"), "2026-11-30"); assert.equal(weekStart("2026-11-30"), "2026-11-30");
+  const log = [w("2026-12-01", 100), w("2026-11-24", 100), w("2026-11-17", 100), w("2026-11-03", 100)];
+  assert.equal(streak(log, "2026-12-05"), 3);
+  assert.equal(streak(log.slice(1), "2026-12-05"), 2, "this week isn't over, so last week's streak still stands");
+  const wk = weeks(log, "2026-12-05", 4); assert.deepEqual(wk.map((x) => x.count), [0, 1, 1, 1]); assert.equal(wk[3].volume, 500);
+  assert.equal(parseDuration("25:30"), 1530); assert.equal(parseDuration("1:02:03"), 3723); assert.equal(parseDuration("45"), 2700); assert.equal(parseDuration("5:75"), null);
+  assert.equal(fmtDuration(3723), "1:02:03"); assert.equal(fmtDuration(1530), "25:30");
+  assert.equal(challengeProgress(log, "2026-12-05").find((c) => c.id === "workouts12").value, 1);
+  assert.equal(boardScore([w("2026-12-01", 100)], "volume_bw", 80), 6); assert.equal(boardScore([w("2026-12-01", 100)], "volume_bw", 0), 0);
+  assert.deepEqual(liftSeries([w("2026-12-01", 100), w("2026-12-01", 110, 1)], "bench"), [{ done_on: "2026-12-01", value: 116.7 }], "one point per day, the best");
+  assert.equal(addDays("2026-12-31", 1), "2027-01-01");
 });
 
 console.log(`levels: ${passed} tests passed`);

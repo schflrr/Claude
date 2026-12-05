@@ -5,6 +5,7 @@
 import { LEVELS, FOCUS, LIMITS, OPEN_TO, levelById, isNear, fmtTime, whenLabel, upcoming, matches, openCounts, ymdIn, canJoinOpenTo } from "./levels.js";
 import { SEXES, STANDARDS, assess, parseMile, fmtMile, toKg, fromKg, round1, bodyFatLabel } from "./standards.js";
 import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js";
+import { initTrain } from "./train.js";
 
 {
   const $ = (s, el = document) => el.querySelector(s);
@@ -309,7 +310,7 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
     try {
       const r = await signIn($("#sEmail").value, $("#sName").value);
       if (r.sent) { const m = $("#signinError"); m.className = "form-ok"; m.textContent = `Check your email: we sent a sign-in link to ${$("#sEmail").value.trim()}. Open it on this device.`; }
-      else { closeSheet("signinSheet"); toast("Signed in. Add your stats to get your level."); await load(); if (!state.me.level) openProfile(); }
+      else { closeSheet("signinSheet"); toast("Signed in. Add your stats to get your level."); await train.onSignChange(); await load(); route(); if (!state.me.level) openProfile(); }
     } catch (err) { $("#signinError").className = "form-error"; $("#signinError").textContent = err.reason || err.message; }
     finally { btn.disabled = false; }
   });
@@ -379,13 +380,15 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
     paintSex(); fillStats(me.stats || {});
     profLevel.set(me.level || assess({ ...(me.stats || {}), sex: me.sex }).overall || "");
     $("#prContact").value = me.contact || "";
+    $("#setEmail").checked = me.email_ok !== false;
+    $("#setModRow").hidden = LIVE; $("#setMod").checked = me.role === "moderator";
     $("#profileError").textContent = "";
     openSheet("profileSheet");
   }
   $("#levelBtn").addEventListener("click", openProfile);
   $("#acctBtn").addEventListener("click", () => (signedIn() ? openProfile() : openSignin()));
-  $("[data-bottom-me]").addEventListener("click", () => (signedIn() ? openProfile() : openSignin()));
-  $("[data-bottom-post]").addEventListener("click", () => openPost());
+  $("[data-bottom-post]").addEventListener("click", () => train.openCreate());
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-open-profile-btn]")) openProfile(); });
   $("#profileForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     if ($("#st-mile").value.trim() && !parseMile($("#st-mile").value)) { $("#profileError").textContent = "Write your mile time like 8:30."; return; }
@@ -394,7 +397,20 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
       state.me = r.me; closeSheet("profileSheet"); toast("Saved."); await load();
     } catch (err) { $("#profileError").textContent = err.reason || err.message; }
   });
-  $("#signoutBtn").addEventListener("click", async () => { await signOut(); closeSheet("profileSheet"); state.filter = "all"; toast("Signed out."); await load(); });
+  $("#signoutBtn").addEventListener("click", async () => { await signOut(); closeSheet("profileSheet"); state.filter = "all"; toast("Signed out."); await train.onSignChange(); await load(); });
+  $("#setEmail").addEventListener("change", async (e) => {
+    try { const r = await api.saveSettings({ email_ok: e.target.checked }); state.me = { ...state.me, ...r.me }; toast(e.target.checked ? "Emails on." : "Emails off. Sign-in links still arrive."); }
+    catch (err) { e.target.checked = !e.target.checked; toast(err.reason || err.message); }
+  });
+  $("#setMod").addEventListener("change", async (e) => {
+    try { const r = await api.demoModerator(e.target.checked); state.me = r.me; drawAll(); toast(e.target.checked ? "Moderator view on. See the Moderate tab." : "Moderator view off."); if (e.target.checked) { closeSheet("profileSheet"); location.hash = "#mod"; } }
+    catch (err) { toast(err.reason || err.message); }
+  });
+  $("#deleteAcct").addEventListener("click", async () => {
+    if (!(await confirmBox("Delete your account?", "This removes your profile, stats, workouts, comments, messages and connections for good. Sessions you're hosting are called off and partners are told. This can't be undone.", "Delete my account"))) return;
+    try { await api.deleteAccount(); if (LIVE) await signOut(); closeSheet("profileSheet"); toast("Your account has been deleted."); await train.onSignChange(); location.hash = "#feed"; await load(); }
+    catch (err) { toast(err.reason || err.message); }
+  });
 
   /* ════════════ members + connections ════════════ */
   const unitOf = () => (state.me && state.me.stats && state.me.stats.unit) || "kg";
@@ -416,13 +432,13 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
     none: `<div class="field-group"><label class="label small-label" for="cNote">Add a note <span class="muted">(optional)</span></label><input class="field" id="cNote" maxlength="80" placeholder="e.g. Good session today, train again?"></div><button type="button" class="btn btn-primary" data-conn="connect">Connect</button>`,
     outgoing: `<p class="small muted">Request sent. You'll see their stats once they say yes.</p><button type="button" class="btn btn-secondary" data-conn="cancel">Cancel request</button>`,
     incoming: `${m.note ? `<p class="quote">“${esc(m.note)}”</p>` : ""}<div class="row"><button type="button" class="btn btn-primary" data-conn="accept">Accept</button><button type="button" class="btn btn-secondary" data-conn="decline">Decline</button></div>`,
-    connected: `<button type="button" class="btn btn-ghost" data-conn="remove">Remove connection</button>`,
+    connected: `<div class="row"><button type="button" class="btn btn-primary" data-msg="${esc(m.id)}">Message</button><button type="button" class="btn btn-ghost" data-conn="remove">Remove connection</button></div>`,
     self: `<button type="button" class="btn btn-secondary" data-conn="edit">Edit my stats</button>`,
   }[m.connection] || "");
   let memberId = null;
   async function openMember(id) {
     memberId = id;
-    $("#memberName").textContent = "…"; $("#memberBody").innerHTML = `<p class="muted">Loading…</p>`;
+    $("#memberName").textContent = "…"; $("#memberBody").innerHTML = `<p class="muted">Loading…</p>`; $("#memberTrain").innerHTML = "";
     openSheet("memberSheet");
     try {
       const { member: m } = await api.member(id);
@@ -435,6 +451,7 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
         ${open ? statList(m) + (m.contact ? `<div class="field-group"><span class="label small-label">Contact</span><p>${esc(m.contact)}</p></div>` : (m.connection === "connected" ? `<p class="small muted">They haven't shared a contact line.</p>` : ""))
           : `<p class="small muted">Stats and contact details are shared only between connections.</p>`}
         ${signedIn() ? connectButtons(m) : `<button type="button" class="btn btn-primary" data-open-signin>Sign in to connect</button>`}`;
+      train.memberExtra(id, m);
     } catch (err) { $("#memberBody").innerHTML = `<p class="form-error">${esc(err.reason || err.message)}</p>`; }
   }
   $("#memberBody").addEventListener("click", async (e) => {
@@ -457,10 +474,12 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
     if (!ins) { document.querySelectorAll("#reqCount, [data-req-count]").forEach((el) => { el.hidden = true; }); return; }
     let c;
     try { c = await api.connections(); } catch (_e) { return; }
-    document.querySelectorAll("#reqCount, [data-req-count]").forEach((el) => { el.textContent = c.incoming.length; el.hidden = !c.incoming.length; });
+    const unread = await train.drawInbox();
+    const n = c.incoming.length + (unread || 0);
+    document.querySelectorAll("#reqCount, [data-req-count]").forEach((el) => { el.textContent = n; el.hidden = !n; });
     const person = (m, extra = "") => {
       const l = m.level && levelById(m.level);
-      return `<li class="card person" data-member-card="${esc(m.id)}"><div class="person-top"><span class="avatar">${esc(initials(m.name))}</span><div><p class="s-focus">${esc(m.name)}</p>${l ? `<span class="badge ${l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name}</span>` : ""}</div></div>${extra}<div class="row"><button type="button" class="btn btn-secondary btn-sm" data-member="${esc(m.id)}">${m.connection === "incoming" ? "Answer" : "View"}</button></div></li>`;
+      return `<li class="card person" data-member-card="${esc(m.id)}"><div class="person-top"><span class="avatar">${esc(initials(m.name))}</span><div><p class="s-focus">${esc(m.name)}</p>${l ? `<span class="badge ${l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name}</span>` : ""}</div></div>${extra}<div class="row">${m.connection === "connected" ? `<button type="button" class="btn btn-primary btn-sm" data-msg="${esc(m.id)}">Message</button>` : ""}<button type="button" class="btn btn-secondary btn-sm" data-member="${esc(m.id)}">${m.connection === "incoming" ? "Answer" : "View"}</button></div></li>`;
     };
     $("#peopleIncomingWrap").hidden = !c.incoming.length;
     $("#peopleIncoming").innerHTML = c.incoming.map((m) => person(m, m.note ? `<p class="quote">“${esc(m.note)}”</p>` : "")).join("");
@@ -474,25 +493,26 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
 
   /* ════════════ report ════════════ */
   const REASONS = ["Spam or fake", "Unsafe or harassing", "Wrong level or misleading", "No-show", "Something else"];
-  let reporting = null;
+  let reportTargets = [];
   const radio = (el, items, pick) => {
     el.innerHTML = items.map(([v, l]) => `<button type="button" class="chip" role="radio" data-v="${esc(v)}" aria-pressed="${v === pick}" aria-checked="${v === pick}">${esc(l)}</button>`).join("");
     el.onclick = (e) => { const c = e.target.closest("[data-v]"); if (!c) return; el.querySelectorAll(".chip").forEach((x) => { const on = x === c; x.setAttribute("aria-pressed", on); x.setAttribute("aria-checked", on); }); };
   };
   const radioValue = (el) => (el.querySelector('[aria-pressed="true"]') || {}).dataset?.v || "";
-  function openReport(s) {
-    reporting = s;
-    radio($("#rTarget"), [["session", "This session"], ["user", `The host, ${s.host.name}`]], "session");
+  const openReport = (s) => openReportFor([["session", s.id, "This session"], ["user", s.host.id, `The host, ${s.host.name}`]]);
+  function openReportFor(targets) {
+    reportTargets = targets;
+    radio($("#rTarget"), targets.map(([kind, , label], i) => [String(i), label]), "0");
     radio($("#rReason"), REASONS.map((r) => [r, r]), "");
     $("#rText").value = ""; $("#reportError").textContent = "";
     openSheet("reportSheet");
   }
   $("#reportForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const kind = radioValue($("#rTarget")), reason = radioValue($("#rReason"));
+    const t = reportTargets[Number(radioValue($("#rTarget")) || 0)], reason = radioValue($("#rReason"));
     if (!reason) { $("#reportError").textContent = "Pick a reason."; return; }
     try {
-      await api.report(kind, kind === "user" ? reporting.host.id : reporting.id, reason, $("#rText").value);
+      await api.report(t[0], t[1], reason, $("#rText").value);
       closeSheet("reportSheet"); toast("Thanks. A moderator will look at it.");
     } catch (err) { $("#reportError").textContent = err.reason || err.message; }
   });
@@ -534,20 +554,33 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
   });
 
   /* ════════════ views (#board / #mine) ════════════ */
+  const VIEWS = ["feed", "board", "mine", "people", "you", "mod"];
   function route() {
-    const v = location.hash === "#mine" ? "mine" : location.hash === "#people" ? "people" : "board";
+    const h = location.hash.slice(1);
+    const v = VIEWS.includes(h) ? h : "feed";
     document.querySelectorAll("[data-view-panel]").forEach((p) => { p.hidden = p.dataset.viewPanel !== v; });
-    document.querySelectorAll(".tabs [data-view], .bottom-nav [data-view]").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    document.querySelectorAll(".tabs [data-view], .bottom-nav [data-view]").forEach((a) => { if (a.dataset.view === v || a.dataset.also === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     if (v === "mine") drawMine();
     if (v === "people") drawPeople();
+    train.show(v);
+    if (prevView && prevView !== v) window.scrollTo(0, 0);
+    prevView = v;
   }
+  let prevView = "";
   window.addEventListener("hashchange", route);
+
+  /* ════════════ the training side (js/train.js) ════════════ */
+  const train = initTrain({
+    $, esc, initials, toast, openSheet, closeSheet, confirmBox, openSignin, openProfile, openMember, openReportFor, openPost: () => openPost(),
+    getMe: () => state.me, setMe: (m) => { state.me = m; }, refreshCounts: () => drawPeople(),
+  });
 
   /* ════════════ load + boot ════════════ */
   function drawAll() {
     const name = state.me && state.me.name;
     $("#acctBtn").textContent = signedIn() ? (name || "My profile") : "Sign in";
-    $("[data-me-label]").textContent = signedIn() ? "You" : "Sign in";
+    $("[data-me-label]").textContent = "You";
+    document.querySelectorAll("[data-mod-tab]").forEach((t) => { t.hidden = !(state.me && state.me.role === "moderator"); });
     $("#levelBtn").textContent = state.me && state.me.level ? `My stats · ${levelById(state.me.level).name}` : "Add my stats";
     drawBarbell(); drawChips(); drawCards(); drawMine(); drawPeople();
   }

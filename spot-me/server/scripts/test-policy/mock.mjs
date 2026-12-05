@@ -6,8 +6,8 @@ export function makeDb(seed = {}, users = {}) {
   for (const [k, v] of Object.entries(seed)) tables[k] = v.map((r) => ({ ...r }));
   const T = (n) => (tables[n] ??= []);
   let n = 0;
-  const DEFAULTS = { lift_reports: { status: "open", details: "" }, lifters: { email_ok: true, banned_at: null, sex: null, stats: {}, contact: "" }, lift_connections: { note: "" } }; // column defaults from schema.sql
-  const UNIQUE = { sent_messages: ["kind", "ref"], lift_reports: ["reporter_id", "subject_type", "subject_id"], lift_partners: ["session_id", "lifter_id"], lift_connections: ["requester_id", "addressee_id"] };
+  const DEFAULTS = { lift_reports: { status: "open", details: "" }, lifters: { email_ok: true, banned_at: null, sex: null, stats: {}, contact: "", role: "member" }, lift_connections: { note: "" }, workouts: { hidden_at: null, with_ids: [], prs: [], gym: "", notes: "" }, workout_comments: { hidden_at: null }, lift_messages: { read_at: null } }; // column defaults from schema.sql
+  const UNIQUE = { sent_messages: ["kind", "ref"], lift_reports: ["reporter_id", "subject_type", "subject_id"], lift_partners: ["session_id", "lifter_id"], lift_connections: ["requester_id", "addressee_id"], workout_spots: ["workout_id", "lifter_id"] };
   const from = (name) => {
     const q = { op: "select", filters: [], patch: null, rows: null, single: false, maybe: false, count: false, head: false, order: null };
     const b = {
@@ -21,6 +21,8 @@ export function makeDb(seed = {}, users = {}) {
       gt(k, v) { q.filters.push((r) => r[k] > v); return b; },
       gte(k, v) { q.filters.push((r) => r[k] >= v); return b; },
       lte(k, v) { q.filters.push((r) => r[k] <= v); return b; },
+      lt(k, v) { q.filters.push((r) => r[k] < v); return b; },
+      neq(k, v) { q.filters.push((r) => r[k] !== v); return b; },
       order(k) { q.order = k; return b; }, limit() { return b; },
       maybeSingle() { q.maybe = true; return b; }, single() { q.single = true; return b; },
       then(res, rej) { return Promise.resolve(run()).then(res, rej); },
@@ -31,7 +33,7 @@ export function makeDb(seed = {}, users = {}) {
       if (q.op === "insert") {
         const keys = UNIQUE[name];
         for (const r of q.rows) if (keys && t.some((x) => keys.every((k) => x[k] === r[k]))) return { data: null, error: { code: "23505", message: "duplicate" } };
-        const added = q.rows.map((r) => ({ id: r.id ?? `${name}-${++n}`, created_at: new Date().toISOString(), ...DEFAULTS[name], ...r }));
+        const added = q.rows.map((r) => ({ id: r.id ?? `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`, created_at: new Date().toISOString(), ...DEFAULTS[name], ...r }));
         t.push(...added);
         return { data: q.single || q.maybe ? added[0] : added, error: null };
       }
@@ -82,7 +84,21 @@ export function makeDb(seed = {}, users = {}) {
   return {
     from, tables,
     rpc: async (fn, args) => ({ data: rpcs[fn](args), error: null }),
-    auth: { getUser: async (jwt) => ({ data: { user: users[jwt] ?? null } }) },
+    auth: {
+      getUser: async (jwt) => ({ data: { user: users[jwt] ?? null } }),
+      // deleting the auth user cascades to everything that references the member (schema.sql: on delete cascade)
+      admin: { deleteUser: async (id) => {
+        const refs = { lifters: ["id"], lift_sessions: ["host_id"], lift_partners: ["lifter_id"], lift_connections: ["requester_id", "addressee_id"], lift_messages: ["sender_id", "recipient_id"],
+          lift_reports: ["reporter_id"], workouts: ["lifter_id"], workout_spots: ["lifter_id"], workout_comments: ["lifter_id"] };
+        for (const [t, cols] of Object.entries(refs)) tables[t] = T(t).filter((r) => !cols.some((c) => r[c] === id));
+        const sids = new Set(T("lift_sessions").map((s) => s.id)), wids = new Set(T("workouts").map((w) => w.id));
+        tables.lift_partners = T("lift_partners").filter((p) => sids.has(p.session_id));
+        tables.workout_spots = T("workout_spots").filter((x) => wids.has(x.workout_id));
+        tables.workout_comments = T("workout_comments").filter((x) => wids.has(x.workout_id));
+        delete users[Object.keys(users).find((k) => users[k].id === id)];
+        return { error: null };
+      } },
+    },
   };
 }
 

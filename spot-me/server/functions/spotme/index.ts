@@ -19,6 +19,8 @@
 // POST { action: "disconnect", id }                     → { ok }                     member: remove a connection or cancel a request
 // POST { action: "connections" }                        → { incoming, outgoing, connected }
 //
+// The training side (workouts, feed, messages, moderation, settings) is the `spotme-train` function.
+//
 // Failures: { message } (a sentence the page shows as is) with an HTTP error status.
 //
 // Deploy:  supabase functions deploy spotme --no-verify-jwt
@@ -81,7 +83,7 @@ Deno.serve(async (req) => {
   const needMe = () => (me ? null : say("Sign in first.", 401));
   const needGood = () => needMe() ?? (me.banned_at ? say("Your account can't post or join right now. Contact the moderators if you think that's a mistake.", 403) : null);
   const slow = async (what: string, max: number, minutes: number) => (await tooMany(db, req, what, max, minutes, me?.email)) ? say("That's a lot in a short time. Try again in a few minutes.", 429) : null;
-  const meView = () => ({ id: me.id, name: me.display_name, level: me.level ?? null, sex: me.sex ?? null, stats: me.stats ?? {}, contact: me.contact ?? "" });
+  const meView = () => ({ id: me.id, name: me.display_name, level: me.level ?? null, sex: me.sex ?? null, stats: me.stats ?? {}, contact: me.contact ?? "", role: me.role ?? "member", email_ok: me.email_ok !== false });
   const cleanLine = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
   // ── connections: one row per pair, whoever asked first ──
