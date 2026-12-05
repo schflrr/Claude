@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spot Me</title>
+<meta name="description" content="Post when and where you're lifting, tag your level, and find partners at a similar level.">
+<meta name="theme-color" content="#0e0d0c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/style-kit.css">
+<link rel="stylesheet" href="css/spotme.css">
+</head>
+<body class="dark">
+
+<header class="site-header">
+  <div class="inner gutter container">
+    <a class="logo" href="#board"><span class="logo-dot" aria-hidden="true"></span>spot me</a>
+    <div class="row" style="--row-gap: 8px">
+      <nav class="tabs" aria-label="Views">
+        <a href="#board" data-view="board" aria-current="page">Board</a>
+        <a href="#mine" data-view="mine">My sessions</a>
+      </nav>
+      <button type="button" class="btn btn-secondary btn-sm acct-btn" id="acctBtn">Sign in</button>
+    </div>
+  </div>
+</header>
+<p class="notice-bar gutter" id="demoBar" hidden>Demo · sample sessions, saved in this browser only</p>
+
+<main class="page-top" id="top">
+  <div class="halftone-field" aria-hidden="true"><canvas id="field"></canvas></div>
+
+  <!-- ═══ BOARD ═══ -->
+  <section id="view-board" data-view-panel="board">
+    <div class="hero gutter container">
+      <p class="eyebrow">Lifting-partner club</p>
+      <h1 class="hero-title">Lift with someone<br>at your level.</h1>
+      <p class="lede">Post when and where you're training. People at a similar level tap Spot me and join you.</p>
+      <figure style="margin:0">
+        <svg class="barbell" id="barbell" viewBox="0 0 760 150" role="group" aria-label="Open sessions by level"></svg>
+        <figcaption class="barbell-caption" id="barbellCaption">Plates show open sessions at each level. Tap one to filter.</figcaption>
+      </figure>
+      <div class="row">
+        <button type="button" class="btn btn-brand" id="postBtn">+ Post a session</button>
+        <button type="button" class="btn btn-secondary" id="levelBtn">Set my level</button>
+      </div>
+      <p class="safety" role="note"><b>Safety</b><span>Use a spotter on heavy lifts, agree on a meeting spot inside the gym first, and leave any session that doesn't feel right.</span></p>
+    </div>
+
+    <div class="controls">
+      <div class="gutter container">
+        <div class="chip-row" id="chips" role="toolbar" aria-label="Filter by level"></div>
+        <label class="search">
+          <span class="sr-only">Search gym, focus or name</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input class="field" id="search" type="search" placeholder="Search gym, focus or name" autocomplete="off" maxlength="60">
+        </label>
+      </div>
+    </div>
+
+    <div class="board gutter container">
+      <div class="board-head">
+        <h2 class="h3" id="boardCount" aria-live="polite">Sessions</h2>
+        <span class="small muted">Soonest first</span>
+      </div>
+      <ul class="cards" id="cards"></ul>
+    </div>
+  </section>
+
+  <!-- ═══ MY SESSIONS ═══ -->
+  <section id="view-mine" data-view-panel="mine" hidden>
+    <div class="hero gutter container">
+      <p class="eyebrow">My sessions</p>
+      <h1 class="h1">Hosting and joined</h1>
+      <p class="lede">Everything you're hosting or have joined, soonest first. Add any of them to your calendar.</p>
+    </div>
+    <div class="board gutter container">
+      <div class="mine-list" id="mineSignedOut" hidden>
+        <div class="empty"><h3>Sign in to see your sessions</h3><p class="muted small">Your sessions and the people joining you show here.</p><button type="button" class="btn btn-primary" data-open-signin>Sign in</button></div>
+      </div>
+      <div id="mineSignedIn" hidden>
+        <ul class="cards" id="mineCards"></ul>
+        <div class="card feed-box" id="feedBox" style="margin-top:16px">
+          <h2 class="h3">Calendar feed</h2>
+          <p class="small muted">Subscribe once in Google, Apple or Outlook Calendar and every session you host or join appears there automatically.</p>
+          <div class="row"><button type="button" class="btn btn-secondary btn-sm" id="feedBtn">Show my feed link</button></div>
+          <code id="feedUrl" hidden></code>
+          <p class="small muted" id="feedNote" hidden></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="gutter container">
+    <div class="cols">
+      <div><h3>Spot Me</h3><ul class="footer-links"><li><a href="#board">Board</a></li><li><a href="#mine">My sessions</a></li></ul></div>
+      <div><h3>Levels</h3><ul class="footer-links" id="footLevels"></ul></div>
+      <div><h3>Safety</h3><p class="small muted" style="margin-top:8px">Meet inside the gym. Use a spotter on heavy lifts. Report anything that feels off: every card has a Report button.</p></div>
+    </div>
+  </div>
+  <canvas class="wordmark" id="wordmark" aria-hidden="true"></canvas>
+  <div class="gutter container footer-meta"><span class="small muted">©2026 Spot Me</span><span class="small muted">Free to use</span></div>
+</footer>
+
+<!-- ═══ POST / EDIT SHEET ═══ -->
+<dialog class="sheet" id="postSheet" aria-labelledby="postTitle">
+  <form class="sheet-inner" id="postForm" novalidate>
+    <div class="sheet-head">
+      <h2 class="h2" id="postTitle">Post a session</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <p class="small muted" id="postIntro">One open session at a time. You can edit or delete it until it starts.</p>
+
+    <fieldset>
+      <legend class="label">Level for this session</legend>
+      <div class="level-pick" id="postLevels"></div>
+    </fieldset>
+
+    <details class="est" id="postEst">
+      <summary>Not sure? Estimate my level</summary>
+      <div class="est-body" data-estimator></div>
+    </details>
+
+    <div class="field-group">
+      <label class="label" for="pGym">Gym or place</label>
+      <input class="field" id="pGym" name="gym" maxlength="60" placeholder="e.g. Iron Works, Main St" autocomplete="off" required>
+    </div>
+
+    <fieldset>
+      <legend class="label">Day</legend>
+      <div class="day-strip" id="pDays" role="radiogroup" aria-label="Day"></div>
+    </fieldset>
+
+    <div class="two-col">
+      <div class="field-group">
+        <label class="label" for="pTime">Time</label>
+        <select class="field" id="pTime" name="time"></select>
+      </div>
+      <div class="field-group">
+        <span class="label" id="pPartnersLabel">Partners wanted</span>
+        <div class="stepper" id="pPartners" role="radiogroup" aria-labelledby="pPartnersLabel"></div>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend class="label">Training focus</legend>
+      <div class="choice-row" id="pFocus" role="radiogroup" aria-label="Training focus"></div>
+    </fieldset>
+
+    <div class="field-group">
+      <label class="label" for="pNote">Note <span class="muted" style="font-weight:400">(optional)</span></label>
+      <textarea class="field" id="pNote" name="note" maxlength="160" rows="2" placeholder="e.g. Working up to a heavy triple on squat, happy to spot."></textarea>
+      <span class="counter" id="pNoteCount">0/160</span>
+    </div>
+
+    <p class="form-error" id="postError" role="alert"></p>
+    <div class="sheet-foot">
+      <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+      <button type="submit" class="btn btn-brand" id="postSubmit">Post session</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ═══ SIGN IN ═══ -->
+<dialog class="sheet" id="signinSheet" aria-labelledby="signinTitle">
+  <form class="sheet-inner" id="signinForm" novalidate>
+    <div class="sheet-head"><h2 class="h2" id="signinTitle">Sign in to Spot Me</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <p class="small muted" id="signinIntro">We'll email you a one-tap sign-in link. No password.</p>
+    <div class="field-group"><label class="label" for="sEmail">Email</label><input class="field" id="sEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required></div>
+    <div class="field-group"><label class="label" for="sName">Your name</label><input class="field" id="sName" maxlength="40" autocomplete="name" placeholder="First name and last initial is fine"><span class="hint">Other members see your first name and last initial. Never your email.</span></div>
+    <p class="form-error" id="signinError" role="alert"></p>
+    <div class="sheet-foot"><button type="submit" class="btn btn-primary" id="signinSubmit">Email me a sign-in link</button></div>
+  </form>
+</dialog>
+
+<!-- ═══ PROFILE / LEVEL ═══ -->
+<dialog class="sheet" id="profileSheet" aria-labelledby="profileTitle">
+  <form class="sheet-inner" id="profileForm" novalidate>
+    <div class="sheet-head"><h2 class="h2" id="profileTitle">My level</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="field-group"><label class="label" for="prName">Name other members see</label><input class="field" id="prName" maxlength="40" autocomplete="name"></div>
+    <fieldset><legend class="label">My level</legend><div class="level-pick" id="profileLevels"></div></fieldset>
+    <details class="est" id="profileEst"><summary>Estimate it from my lifts</summary><div class="est-body" data-estimator></div></details>
+    <p class="form-error" id="profileError" role="alert"></p>
+    <div class="sheet-foot">
+      <button type="button" class="btn btn-ghost" id="signoutBtn">Sign out</button>
+      <button type="submit" class="btn btn-primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ═══ REPORT ═══ -->
+<dialog class="sheet" id="reportSheet" aria-labelledby="reportTitle">
+  <form class="sheet-inner" id="reportForm" novalidate>
+    <div class="sheet-head"><h2 class="h2" id="reportTitle">Report</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <fieldset><legend class="label">What are you reporting?</legend><div class="choice-row" id="rTarget" role="radiogroup" aria-label="What are you reporting"></div></fieldset>
+    <fieldset><legend class="label">Why?</legend><div class="choice-row" id="rReason" role="radiogroup" aria-label="Reason"></div></fieldset>
+    <div class="field-group"><label class="label" for="rText">Anything else <span class="muted" style="font-weight:400">(optional)</span></label><textarea class="field" id="rText" maxlength="280" rows="3"></textarea></div>
+    <p class="small muted">Reports go to the Spot Me moderators. The person isn't told who reported them. If you're in danger, call your local emergency number.</p>
+    <p class="form-error" id="reportError" role="alert"></p>
+    <div class="sheet-foot"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">Send report</button></div>
+  </form>
+</dialog>
+
+<!-- ═══ CONFIRM ═══ -->
+<dialog class="sheet" id="confirmSheet" aria-labelledby="confirmTitle">
+  <form class="sheet-inner" method="dialog">
+    <h2 class="h2" id="confirmTitle"></h2>
+    <p class="muted" id="confirmBody"></p>
+    <div class="sheet-foot"><button class="btn btn-secondary" value="no">Keep it</button><button class="btn btn-primary" value="yes" id="confirmYes">Yes</button></div>
+  </form>
+</dialog>
+
+<!-- ═══ ADD TO CALENDAR ═══ -->
+<dialog class="sheet" id="calSheet" aria-labelledby="calTitle">
+  <form class="sheet-inner" method="dialog">
+    <div class="sheet-head"><h2 class="h2" id="calTitle">Add to calendar</h2><button class="icon-btn" value="x" aria-label="Close">✕</button></div>
+    <p class="muted" id="calWhat"></p>
+    <div class="row">
+      <a class="btn btn-primary" id="calGoogle" href="#" target="_blank" rel="noopener">Google Calendar</a>
+      <button type="button" class="btn btn-secondary" id="calIcs">Download .ics (Apple, Outlook)</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/config.js"></script>
+<script src="js/halftone.js"></script>
+<script type="module" src="js/board.js"></script>
+</body>
+</html>

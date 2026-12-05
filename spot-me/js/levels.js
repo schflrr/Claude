@@ -1,0 +1,152 @@
+/* Spot Me: the rules every part of the app agrees on.
+
+   This file is loaded by the browser (js/board.js) and, as an identical copy, by the
+   server (server/functions/_shared/levels.js). `npm test` fails if the two copies drift.
+   Plain ES module, no dependencies, no DOM. */
+
+export const LEVELS = [
+  { id: "beginner", name: "Beginner", plate: "green", blurb: "Under a year of training, still learning form" },
+  { id: "intermediate", name: "Intermediate", plate: "yellow", blurb: "1–3 years of consistent training, solid form" },
+  { id: "advanced", name: "Advanced", plate: "blue", blurb: "Strong numbers, follows a structured program" },
+  { id: "elite", name: "Elite", plate: "red", blurb: "Competing or close to competitive" },
+];
+
+export const FOCUS = ["Push", "Pull", "Legs", "Upper", "Lower", "Full body", "Powerlifting", "Olympic lifts", "Arms & shoulders"];
+
+export const LIMITS = { gym: 60, note: 160, name: 40, reason: 280, partnersMin: 1, partnersMax: 4, daysAhead: 60 };
+
+export const levelIndex = (id) => LEVELS.findIndex((l) => l.id === id);
+export const levelById = (id) => LEVELS.find((l) => l.id === id) || null;
+
+/** True when two levels are the same or one step apart ("Near my level"). */
+export const isNear = (a, b) => {
+  const i = levelIndex(a), j = levelIndex(b);
+  return i >= 0 && j >= 0 && Math.abs(i - j) <= 1;
+};
+
+/**
+ * The optional level estimator. Bodyweight and the three best lifts, all in the same unit (kg or lb: it's a ratio).
+ * total / bodyweight: under 3 Beginner, 3 up to 4.5 Intermediate, 4.5 up to 6 Advanced, 6 and up Elite.
+ * Returns null until every number is a sensible positive value.
+ */
+export function estimateLevel(bodyweight, squat, bench, deadlift) {
+  const n = [bodyweight, squat, bench, deadlift].map(Number);
+  if (n.some((v) => !Number.isFinite(v) || v <= 0 || v > 2000)) return null;
+  const total = n[1] + n[2] + n[3];
+  const ratio = total / n[0];
+  const id = ratio < 3 ? "beginner" : ratio < 4.5 ? "intermediate" : ratio < 6 ? "advanced" : "elite";
+  return { level: id, ratio: Math.round(ratio * 100) / 100, total };
+}
+
+/* ── time ── */
+
+const pad = (n) => String(n).padStart(2, "0");
+
+/** "6:00 PM" from minutes after midnight. */
+export const fmtTime = (min) => `${(Math.floor(min / 60) % 12) || 12}:${pad(min % 60)} ${min >= 720 ? "PM" : "AM"}`;
+
+/** "YYYY-MM-DD" for a Date, in the given IANA time zone (the viewer's own when tz is omitted). */
+export function ymdIn(d, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+const zoneMinutes = (d, tz) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(d).map((x) => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) / 6e4;
+};
+
+/** The real moment a wall-clock date + minutes happens in a time zone (handles daylight saving). */
+export function instantIn(date, min, tz) {
+  const [y, m, d] = date.split("-").map(Number);
+  const guess = Date.UTC(y, m - 1, d, 0, min);
+  const off = zoneMinutes(new Date(guess), tz) - guess / 6e4;
+  const t = new Date(guess - off * 6e4);
+  const off2 = zoneMinutes(t, tz) - t.getTime() / 6e4;
+  return off2 === off ? t : new Date(guess - off2 * 6e4);
+}
+
+/** "Today 6:00 PM", "Tomorrow 7:30 AM", "Sat, Dec 12 · 6:00 PM". The session's own wall-clock time. */
+export function whenLabel(date, min, now = new Date(), tz) {
+  const today = ymdIn(now, tz);
+  const tomorrow = ymdIn(new Date(now.getTime() + 864e5), tz);
+  if (date === today) return `Today ${fmtTime(min)}`;
+  if (date === tomorrow) return `Tomorrow ${fmtTime(min)}`;
+  const [y, m, d] = date.split("-").map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  return `${day} · ${fmtTime(min)}`;
+}
+
+/* ── input checks (the server runs the same ones; it never trusts the page) ── */
+
+const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max + 1);
+const validTz = (tz) => { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch (_e) { return false; } };
+
+/**
+ * Checks a posted or edited session. Returns { ok: true, value } or { ok: false, reason, field }.
+ * value.starts_at is the ISO instant, worked out from date + start_min in the poster's time zone.
+ */
+export function checkSession(input, now = new Date()) {
+  const s = input || {};
+  const level = String(s.level ?? "");
+  if (levelIndex(level) < 0) return { ok: false, reason: "Pick a level.", field: "level" };
+  const gym = clean(s.gym, LIMITS.gym);
+  if (gym.length < 2) return { ok: false, reason: "Add the gym or place.", field: "gym" };
+  if (gym.length > LIMITS.gym) return { ok: false, reason: `Keep the gym under ${LIMITS.gym} characters.`, field: "gym" };
+  const date = String(s.date ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00Z"))) return { ok: false, reason: "Pick a day.", field: "date" };
+  const start = Number(s.start_min);
+  if (!Number.isInteger(start) || start < 0 || start > 1439 || start % 5) return { ok: false, reason: "Pick a time.", field: "time" };
+  const focus = String(s.focus ?? "");
+  if (!FOCUS.includes(focus)) return { ok: false, reason: "Pick a training focus.", field: "focus" };
+  const partners = Number(s.partners_wanted);
+  if (!Number.isInteger(partners) || partners < LIMITS.partnersMin || partners > LIMITS.partnersMax) return { ok: false, reason: "Partners wanted is 1 to 4.", field: "partners" };
+  const note = clean(s.note, LIMITS.note);
+  if (note.length > LIMITS.note) return { ok: false, reason: `Keep the note under ${LIMITS.note} characters.`, field: "note" };
+  const tz = validTz(s.tz) ? String(s.tz) : "UTC";
+  const at = instantIn(date, start, tz);
+  if (at.getTime() <= now.getTime()) return { ok: false, reason: "That time has already passed.", field: "time" };
+  if (at.getTime() > now.getTime() + LIMITS.daysAhead * 864e5) return { ok: false, reason: `Post up to ${LIMITS.daysAhead} days ahead.`, field: "date" };
+  return { ok: true, value: { level, gym, date, start_min: start, focus, partners_wanted: partners, note, tz, starts_at: at.toISOString() } };
+}
+
+/** A display name: one line, 1–40 characters. */
+export function checkName(v) {
+  const name = clean(v, LIMITS.name);
+  if (!name) return { ok: false, reason: "Add your name." };
+  if (name.length > LIMITS.name) return { ok: false, reason: `Keep your name under ${LIMITS.name} characters.` };
+  return { ok: true, value: name };
+}
+
+/** "Maya Lopez" → "Maya L." (what other members see). */
+export const shortName = (name) => {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "Member";
+  return parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
+};
+
+/* ── the board ── */
+
+/** Upcoming first; past sessions never show. */
+export const upcoming = (sessions, now = new Date()) =>
+  sessions.filter((s) => Date.parse(s.starts_at) > now.getTime()).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+
+/**
+ * Filter chip + search box. filter: "all" | "near" | a level id. Search covers gym, focus and host name.
+ */
+export function matches(s, filter, query, myLevel) {
+  if (filter === "near" && !isNear(s.level, myLevel)) return false;
+  if (filter !== "all" && filter !== "near" && s.level !== filter) return false;
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return true;
+  return [s.gym, s.focus, s.host && s.host.name].some((f) => String(f || "").toLowerCase().includes(q));
+}
+
+/** Open sessions per level, for the barbell header. "Open" = not full yet. */
+export function openCounts(sessions) {
+  const c = Object.fromEntries(LEVELS.map((l) => [l.id, 0]));
+  sessions.forEach((s) => { if ((s.partners || []).length < s.partners_wanted && c[s.level] != null) c[s.level]++; });
+  return c;
+}
