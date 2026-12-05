@@ -44,6 +44,10 @@ SFX laid over a meme hold or freeze should land about level with the voice (-14 
   to its natural end, and its picture holds until then.
 - **End on a button.** He added TV static after the closing meme on Gator V6, Aura and Sack Count V12. Default for
   meme endings on no-campaign and comedy clips: meme still → static (0.4 s).
+  **Static is a judgment call, not automatic** (owner, 2026-12-05: he cut it from Lacy 03, then said "put the static
+  where you feel it best fits… use ur best judgment"). Use it when the ending wants a hard, jokey cut-off (roasts,
+  "Really?", chaos). Leave it off when the ending rests on a held beat, i.e. a freeze plus sting that already lands the joke
+  (Dexter, sad violin), or on sincere and wholesome moments.
 - **Sync cutaways to what's on screen, not just the audio.** Peter Griffin landed while the counter still read 4 → moved
   to after the on-screen number, then to count 8 and shortened to 1.0 s. Default: insert a cutaway right after the visual
   cue appears, about 1 s long, and pick the bigger beat (later count) over the first one.
