@@ -1,7 +1,7 @@
 """finish.py SRC i0 i1: upscale Blender frames, add the Short's overlays (pl10 comp), write bout/*.jpg"""
 import sys, os, shutil
 from PIL import Image
-B = os.path.dirname(os.path.abspath(__file__)); PL = os.path.join(B, "../pl10")
+B = os.path.dirname(os.path.abspath(__file__)); PL = os.path.join(B, "../pl-short")
 src, i0, i1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 os.makedirs(f"{B}/bfr", exist_ok=True); os.makedirs(f"{B}/bout", exist_ok=True)
 sys.path.insert(0, PL); os.chdir(PL); import comp

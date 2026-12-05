@@ -1,0 +1,9 @@
+bl/
+__pycache__/
+blender/bench/
+blender/bfr/
+blender/bout/
+blender/full/
+blender/sh/
+blender/now/
+blender/*.log

@@ -3,7 +3,7 @@ import fs from "node:fs"; import path from "node:path"; import http from "node:h
 import { createRequire } from "node:module"; import { spawnSync } from "node:child_process";
 const [out, t0, t1] = process.argv.slice(2); fs.mkdirSync(path.join(out, "bin"), { recursive: true }); fs.mkdirSync(path.join(out, "maps"), { recursive: true });
 const here = path.dirname(new URL(import.meta.url).pathname);
-const roots = { "/c/": here, "/vendor/": "/home/user/arzateruben22/claude/kits/cinema/vendor" };
+const roots = { "/c/": here, "/vendor/": path.join(here, "../../vendor") };
 const server = http.createServer((req, res) => { const u = decodeURIComponent(req.url.split("?")[0]); let f = u === "/" ? path.join(here, "index.html") : null;
   for (const [k, d] of Object.entries(roots)) if (u.startsWith(k)) f = path.join(d, u.slice(k.length));
   if (!f || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { "Content-Type": f.endsWith(".js") ? "text/javascript" : "text/html" }); fs.createReadStream(f).pipe(res); });

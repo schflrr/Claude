@@ -2,7 +2,7 @@
 import json, math, sys, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 W, H, FPS = 1080, 1920, 30
-FONT = "/home/user/arzateruben22/pl/films/channels/whatif/fonts/Figtree-VF.ttf"
+FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fonts/Figtree-VF.ttf")
 def font(sz, wt):
     f = ImageFont.truetype(FONT, sz)
     try: f.set_variation_by_axes([wt])
