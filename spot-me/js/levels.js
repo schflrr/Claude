@@ -13,6 +13,15 @@ export const LEVELS = [
 
 export const FOCUS = ["Push", "Pull", "Legs", "Upper", "Lower", "Full body", "Powerlifting", "Olympic lifts", "Arms & shoulders"];
 
+/** Who a session is open to. Women-only and men-only sessions check the joiner's profile. */
+export const OPEN_TO = [
+  { id: "everyone", name: "Everyone" },
+  { id: "women", name: "Women only", sex: "female" },
+  { id: "men", name: "Men only", sex: "male" },
+];
+/** Can someone with this profile sex join? Everyone-sessions: yes. Others need a matching sex on the profile. */
+export const canJoinOpenTo = (openTo, sex) => !openTo || openTo === "everyone" || (OPEN_TO.find((o) => o.id === openTo) || {}).sex === sex;
+
 export const LIMITS = { gym: 60, note: 160, name: 40, reason: 280, partnersMin: 1, partnersMax: 4, daysAhead: 60 };
 
 export const levelIndex = (id) => LEVELS.findIndex((l) => l.id === id);
@@ -85,6 +94,24 @@ const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u001f\u007f]+/g, " "
 const validTz = (tz) => { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch (_e) { return false; } };
 
 /**
+ * Contact details on the public board (after Bite Club's review-solicitation check, which returns the exact
+ * phrase so the form can point to it). Phone numbers, emails, links and @handles stay off the board:
+ * partners meet at the gym, and nobody's number ends up in a public post.
+ */
+const CONTACT = [
+  /[^\s@]+@[^\s@]+\.[a-z]{2,}/i,                                        // email
+  /\b(?:https?:\/\/|www\.)\S+/i,                                        // link
+  /\b[a-z0-9-]+\.(?:com|net|org|io|co|me|app|gg|ly|tv)\b(?:\/\S*)?/i,     // bare domain
+  /(?:\+?\d[\s().-]*){7,}/,                                             // phone-like run of 7+ digits
+  /(?:^|\s)@[a-z0-9_.]{3,}/i,                                           // @handle
+];
+export function contactIn(text) {
+  const t = String(text || "");
+  for (const re of CONTACT) { const m = re.exec(t); if (m) return m[0].trim(); }
+  return "";
+}
+
+/**
  * Checks a posted or edited session. Returns { ok: true, value } or { ok: false, reason, field }.
  * value.starts_at is the ISO instant, worked out from date + start_min in the poster's time zone.
  */
@@ -105,11 +132,17 @@ export function checkSession(input, now = new Date()) {
   if (!Number.isInteger(partners) || partners < LIMITS.partnersMin || partners > LIMITS.partnersMax) return { ok: false, reason: "Partners wanted is 1 to 4.", field: "partners" };
   const note = clean(s.note, LIMITS.note);
   if (note.length > LIMITS.note) return { ok: false, reason: `Keep the note under ${LIMITS.note} characters.`, field: "note" };
+  for (const [field, text] of [["gym", gym], ["note", note]]) {
+    const hit = contactIn(text);
+    if (hit) return { ok: false, reason: `Take out "${hit}". Contact details stay off the board: meet at the gym.`, field };
+  }
+  const openTo = s.open_to == null || s.open_to === "" ? "everyone" : String(s.open_to);
+  if (!OPEN_TO.some((o) => o.id === openTo)) return { ok: false, reason: "Pick who it's open to.", field: "open_to" };
   const tz = validTz(s.tz) ? String(s.tz) : "UTC";
   const at = instantIn(date, start, tz);
   if (at.getTime() <= now.getTime()) return { ok: false, reason: "That time has already passed.", field: "time" };
   if (at.getTime() > now.getTime() + LIMITS.daysAhead * 864e5) return { ok: false, reason: `Post up to ${LIMITS.daysAhead} days ahead.`, field: "date" };
-  return { ok: true, value: { level, gym, date, start_min: start, focus, partners_wanted: partners, note, tz, starts_at: at.toISOString() } };
+  return { ok: true, value: { level, gym, date, start_min: start, focus, partners_wanted: partners, note, open_to: openTo, tz, starts_at: at.toISOString() } };
 }
 
 /** A display name: one line, 1–40 characters. */
@@ -134,11 +167,13 @@ export const upcoming = (sessions, now = new Date()) =>
   sessions.filter((s) => Date.parse(s.starts_at) > now.getTime()).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
 
 /**
- * Filter chip + search box. filter: "all" | "near" | a level id. Search covers gym, focus and host name.
+ * Filter chip + search box. filter: "all" | "near" | a level id | "women" | "men" (sessions open only to them).
+ * Search covers gym, focus and host name.
  */
 export function matches(s, filter, query, myLevel) {
   if (filter === "near" && !isNear(s.level, myLevel)) return false;
-  if (filter !== "all" && filter !== "near" && s.level !== filter) return false;
+  if ((filter === "women" || filter === "men") && s.open_to !== filter) return false;
+  if (levelIndex(filter) >= 0 && s.level !== filter) return false;
   const q = String(query || "").trim().toLowerCase();
   if (!q) return true;
   return [s.gym, s.focus, s.host && s.host.name].some((f) => String(f || "").toLowerCase().includes(q));

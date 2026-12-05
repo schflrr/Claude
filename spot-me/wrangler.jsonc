@@ -1,0 +1,7 @@
+// Cloudflare Workers static assets: serves this folder as the Spot Me site. From spot-me/: npx wrangler deploy
+// .assetsignore keeps server/, scripts/ and notes off the public site.
+{
+  "name": "spot-me",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "." }
+}

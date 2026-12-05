@@ -2,7 +2,8 @@
    Data comes from js/api.js (live or demo); the rules from js/levels.js. Everything typed by members
    reaches the page as text (esc / textContent), never as markup. */
 
-import { LEVELS, FOCUS, LIMITS, levelById, isNear, estimateLevel, fmtTime, whenLabel, upcoming, matches, openCounts, ymdIn } from "./levels.js";
+import { LEVELS, FOCUS, LIMITS, OPEN_TO, levelById, isNear, fmtTime, whenLabel, upcoming, matches, openCounts, ymdIn, canJoinOpenTo } from "./levels.js";
+import { SEXES, STANDARDS, assess, parseMile, fmtMile, toKg, fromKg, round1, bodyFatLabel } from "./standards.js";
 import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js";
 
 {
@@ -40,29 +41,6 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
       set: (v) => el.querySelectorAll("input").forEach((i) => { i.checked = i.value === v; }),
     };
   }
-  function estimator(box, onUse) {
-    box.innerHTML = `
-      <p class="small muted">Use one unit for everything (kg or lb). Ratio = squat + bench + deadlift ÷ bodyweight.</p>
-      <div class="est-grid">
-        ${[["bw", "Bodyweight"], ["sq", "Best squat"], ["bp", "Best bench"], ["dl", "Best deadlift"]].map(([k, l]) =>
-          `<div class="field-group"><label class="label" for="${box.closest("dialog").id}-${k}">${l}</label><input class="field" id="${box.closest("dialog").id}-${k}" data-k="${k}" type="number" inputmode="decimal" min="1" max="2000" step="any"></div>`).join("")}
-      </div>
-      <div class="est-out" aria-live="polite"><span class="muted">Fill in all four to see your level.</span></div>`;
-    const out = box.querySelector(".est-out");
-    let result = null;
-    const run = () => {
-      const v = Object.fromEntries([...box.querySelectorAll("input")].map((i) => [i.dataset.k, i.value]));
-      result = estimateLevel(v.bw, v.sq, v.bp, v.dl);
-      if (!result) { out.innerHTML = `<span class="muted">Fill in all four to see your level.</span>`; return; }
-      const l = levelById(result.level);
-      out.innerHTML = `<span><span class="ratio">${result.ratio.toFixed(2)}×</span> <span class="muted">bodyweight</span></span>
-        <span class="badge ${l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name}</span>
-        <button type="button" class="btn btn-secondary btn-sm" data-use>Use ${l.name}</button>`;
-    };
-    box.addEventListener("input", run);
-    box.addEventListener("click", (e) => { if (e.target.closest("[data-use]") && result) onUse(result.level); });
-  }
-
   /* ════════════ barbell header ════════════ */
   function drawBarbell() {
     const svg = $("#barbell");
@@ -106,6 +84,7 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
       `<button type="button" class="chip" data-f="all" aria-pressed="${state.filter === "all"}">All levels <span class="count">${state.sessions.length}</span></button>`,
       `<button type="button" class="chip" data-f="near" aria-pressed="${state.filter === "near"}" title="${myLevel ? "Your level and one either side" : "Set your level first"}">Near my level${myLevel ? ` <span class="dot ${myLevel}" aria-hidden="true"></span>` : ""}</button>`,
       ...LEVELS.map((l) => `<button type="button" class="chip" data-f="${l.id}" aria-pressed="${state.filter === l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name} <span class="count">${counts[l.id]}</span></button>`),
+      ...OPEN_TO.filter((o) => o.sex).map((o) => `<button type="button" class="chip" data-f="${o.id}" aria-pressed="${state.filter === o.id}">${o.name}</button>`),
     ];
     $("#chips").innerHTML = chips.join("");
   }
@@ -125,7 +104,7 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
   function card(s) {
     const l = levelById(s.level);
     const n = s.partners.length, full = n >= s.partners_wanted;
-    const slots = s.partners.map((p) => `<span class="avatar" title="${esc(p.name)}">${esc(initials(p.name))}<span class="dot ${esc(p.level)}" aria-hidden="true"></span></span>`).join("") +
+    const slots = s.partners.map((p) => `<button type="button" class="avatar" data-member="${esc(p.id)}" title="${esc(p.name)}" aria-label="${esc(p.name)}: see profile">${esc(initials(p.name))}${p.level ? `<span class="dot ${esc(p.level)}" aria-hidden="true"></span>` : ""}</button>`).join("") +
       Array.from({ length: Math.max(0, s.partners_wanted - n) }, () => `<span class="avatar open-slot" aria-hidden="true">+</span>`).join("");
     const names = n ? s.partners.map((p) => esc(p.name)).join(", ") : "No one yet";
     let actions;
@@ -137,12 +116,15 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
       actions = `<button type="button" class="btn btn-secondary" data-act="leave">Leave session</button>
         <button type="button" class="btn btn-ghost" data-act="cal">Add to calendar</button>`;
     } else {
-      actions = `<button type="button" class="btn btn-primary" data-act="join" ${full ? "disabled aria-disabled=\"true\"" : ""}>${full ? "Full" : "Spot me"}</button>`;
+      const group = OPEN_TO.find((o) => o.id === s.open_to);
+      const shut = !full && state.me && !canJoinOpenTo(s.open_to, state.me.sex);
+      actions = `<button type="button" class="btn btn-primary" data-act="join" ${full || shut ? "disabled aria-disabled=\"true\"" : ""}>${full ? "Full" : shut ? group.name : "Spot me"}</button>`;
     }
     return `<li class="card s-card${s.mine ? " is-mine" : ""}" data-id="${esc(s.id)}">
       <div class="s-top">
         <span class="badge ${l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name}</span>
         ${s.mine ? `<span class="pill">Your session</span>` : s.joined ? `<span class="pill pill-ok">Joined</span>` : ""}
+        ${s.open_to && s.open_to !== "everyone" ? `<span class="pill pill-brand">${esc((OPEN_TO.find((o) => o.id === s.open_to) || {}).name)}</span>` : ""}
         ${s.sample ? `<span class="pill">Sample</span>` : ""}
         ${s.mine ? "" : `<button type="button" class="icon-btn" data-act="report" aria-label="Report this session or host">Report</button>`}
       </div>
@@ -151,7 +133,7 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
         <p class="s-focus">${esc(s.focus)}</p>
         <p class="s-gym">${pin}<span>${esc(s.gym)}</span></p>
       </div>
-      <p class="s-host">Hosted by <b>${esc(s.host.name)}</b></p>
+      <p class="s-host">Hosted by <b>${s.mine ? "you" : `<button type="button" class="who" data-member="${esc(s.host.id)}">${esc(s.host.name)}</button>`}</b></p>
       ${s.note ? `<p class="s-note">${esc(s.note)}</p>` : ""}
       <div class="s-partners">
         <div class="avatars"><span class="sr-only">Partners: ${names}.</span>${slots}</div>
@@ -188,6 +170,7 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
   /* ════════════ actions on cards ════════════ */
   const byId = (id) => state.sessions.find((s) => s.id === id);
   async function onCardClick(e) {
+    const who = e.target.closest("[data-member]"); if (who) return openMember(who.dataset.member);
     const b = e.target.closest("[data-act]"); if (!b) return;
     const act = b.dataset.act;
     if (act === "post") return openPost();
@@ -218,12 +201,25 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
 
   /* ════════════ post / edit sheet ════════════ */
   const postLevel = levelPicker($("#postLevels"), "plevel");
-  estimator($("#postEst [data-estimator]"), async (lv) => {
-    postLevel.set(lv); $("#postEst").open = false;
-    if (signedIn()) { try { const r = await api.saveProfile({ level: lv }); state.me = r.me; drawChips(); } catch (_e) { /* the post still carries it */ } }
-    toast(`${levelById(lv).name} picked and saved to your profile.`);
+  const post = { day: "", partners: 1, focus: "", openTo: "everyone" };
+  function drawStatsHint() {
+    const a = assess({ ...(state.me && state.me.stats), sex: state.me && state.me.sex });
+    $("#postStatsHint").innerHTML = a.overall
+      ? `<span>From your stats: <b>${levelById(a.overall).name}</b></span><button type="button" class="btn btn-secondary btn-sm" data-use-stats>Use it</button>`
+      : `<span class="muted">Not sure of your level? Add your stats and we'll work it out from real-world standards.</span><button type="button" class="btn btn-secondary btn-sm" data-add-stats>Add stats</button>`;
+  }
+  $("#postStatsHint").addEventListener("click", (e) => {
+    if (e.target.closest("[data-use-stats]")) postLevel.set(assess({ ...state.me.stats, sex: state.me.sex }).overall);
+    if (e.target.closest("[data-add-stats]")) { closeSheet("postSheet"); openProfile(); }
   });
-  const post = { day: "", partners: 1, focus: "" };
+  $("#pOpenTo").innerHTML = OPEN_TO.map((o) => `<button type="button" class="chip" role="radio" data-open="${o.id}" aria-pressed="false" aria-checked="false">${o.name}</button>`).join("");
+  const setOpenTo = (v) => {
+    post.openTo = v;
+    $("#pOpenTo").querySelectorAll(".chip").forEach((c) => { const on = c.dataset.open === v; c.setAttribute("aria-pressed", on); c.setAttribute("aria-checked", on); });
+    const o = OPEN_TO.find((x) => x.id === v);
+    $("#pOpenToHint").textContent = o.sex ? `Only members whose profile says ${o.sex === "female" ? "Women" : "Men"} can join.` : "";
+  };
+  $("#pOpenTo").addEventListener("click", (e) => { const c = e.target.closest("[data-open]"); if (c) setOpenTo(c.dataset.open); });
   function drawDays(selected) {
     const now = new Date();
     const days = Array.from({ length: 14 }, (_, i) => new Date(now.getTime() + i * 864e5));
@@ -281,14 +277,15 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
     setPartners(s ? s.partners_wanted : 1);
     setFocus(s ? s.focus : "");
     $("#pNote").value = s ? s.note : ""; noteCount();
+    setOpenTo(s ? s.open_to || "everyone" : "everyone");
+    drawStatsHint();
     $("#postError").textContent = "";
-    $("#postEst").open = false;
     openSheet("postSheet");
   }
   $("#postBtn").addEventListener("click", () => openPost());
   $("#postForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const body = { level: postLevel.get(), gym: $("#pGym").value, date: post.day, start_min: Number($("#pTime").value), focus: post.focus, partners_wanted: post.partners, note: $("#pNote").value };
+    const body = { level: postLevel.get(), gym: $("#pGym").value, date: post.day, start_min: Number($("#pTime").value), focus: post.focus, partners_wanted: post.partners, note: $("#pNote").value, open_to: post.openTo };
     const btn = $("#postSubmit"); btn.disabled = true; $("#postError").textContent = "";
     try {
       if (state.editing) await api.edit(state.editing, body); else await api.post(body);
@@ -313,18 +310,76 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
     try {
       const r = await signIn($("#sEmail").value, $("#sName").value);
       if (r.sent) { const m = $("#signinError"); m.className = "form-ok"; m.textContent = `Check your email: we sent a sign-in link to ${$("#sEmail").value.trim()}. Open it on this device.`; }
-      else { closeSheet("signinSheet"); toast("Signed in. Set your level to see who's near it."); await load(); if (!state.me.level) openProfile(); }
+      else { closeSheet("signinSheet"); toast("Signed in. Add your stats to get your level."); await load(); if (!state.me.level) openProfile(); }
     } catch (err) { $("#signinError").className = "form-error"; $("#signinError").textContent = err.reason || err.message; }
     finally { btn.disabled = false; }
   });
 
-  /* ════════════ profile / level ════════════ */
+  /* ════════════ profile + stats ════════════ */
   const profLevel = levelPicker($("#profileLevels"), "prlevel");
-  estimator($("#profileEst [data-estimator]"), (lv) => { profLevel.set(lv); $("#profileEst").open = false; toast(`${levelById(lv).name} picked. Press Save to keep it.`); });
+  const prof = { sex: "", unit: "kg", touchedLevel: false };
+  const sheet = $("#profileSheet");
+  const seg = (el, items, get, set) => {
+    el.innerHTML = items.map(([v, l]) => `<button type="button" role="radio" data-v="${v}" aria-pressed="false" aria-checked="false">${l}</button>`).join("");
+    const paint = () => el.querySelectorAll("button").forEach((b) => { const on = b.dataset.v === get(); b.setAttribute("aria-pressed", on); b.setAttribute("aria-checked", on); });
+    el.addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) { set(b.dataset.v === get() && el.id === "prSex" ? "" : b.dataset.v); paint(); readout(); } });
+    return paint;
+  };
+  const paintSex = seg($("#prSex"), SEXES.map((x) => [x.id, x.name]), () => prof.sex, (v) => { prof.sex = v; });
+  const paintUnit = seg($("#prUnit"), [["kg", "kg / cm"], ["lb", "lb / ft"]], () => prof.unit, (v) => { const st = readStats(); prof.unit = v; fillStats(st); });
+
+  /** The form → metric stats (blank fields left out). */
+  function readStats() {
+    const out = { unit: prof.unit };
+    sheet.querySelectorAll("[data-stat]").forEach((i) => {
+      if (i.value === "") return;
+      out[i.dataset.stat] = i.hasAttribute("data-mass") ? round1(toKg(i.value, prof.unit)) : Number(i.value);
+    });
+    if (prof.unit === "lb") {
+      delete out.height_cm;
+      const ft = Number($("#st-ft").value || 0), inch = Number($("#st-in").value || 0);
+      if (ft || inch) out.height_cm = round1((ft * 12 + inch) * 2.54);
+    }
+    const mile = parseMile($("#st-mile").value);
+    if (mile) out.mile = mile;
+    return out;
+  }
+  /** Metric stats → the form, in the chosen unit. */
+  function fillStats(st) {
+    sheet.dataset.unit = prof.unit;
+    sheet.querySelectorAll("[data-u]").forEach((e) => { e.textContent = prof.unit; });
+    sheet.querySelectorAll("[data-stat]").forEach((i) => {
+      const v = st[i.dataset.stat];
+      i.value = v == null ? "" : i.hasAttribute("data-mass") ? round1(fromKg(v, prof.unit)) : v;
+    });
+    const totalIn = st.height_cm ? st.height_cm / 2.54 : 0;
+    $("#st-ft").value = totalIn ? Math.floor(totalIn / 12) : ""; $("#st-in").value = totalIn ? round1(totalIn % 12) : "";
+    $("#st-mile").value = st.mile ? fmtMile(st.mile) : "";
+    paintUnit(); readout();
+  }
+  function readout() {
+    const st = { ...readStats(), sex: prof.sex || undefined };
+    const a = assess(st);
+    const box = $("#prAssess");
+    if (!prof.sex) { box.innerHTML = `<p class="assess-empty">Pick Men or Women above: the standards are different for each.</p>`; return; }
+    if (!a.rows.length) { box.innerHTML = `<p class="assess-empty">Add your bodyweight and at least one lift, your mile time or your cardio to see where you stand.</p>`; return; }
+    const ov = levelById(a.overall);
+    box.innerHTML = `<div class="assess-head"><span class="h3">Your level from your stats</span><span class="badge ${ov.id}"><span class="dot ${ov.id}" aria-hidden="true"></span>${ov.name}</span></div>` +
+      a.rows.map((r) => { const l = levelById(r.level); return `<div class="assess-row"><span>${esc(r.label)}${r.ratio != null ? ` <span class="muted">· ${r.ratio}× bodyweight</span>` : ""}</span><span class="lv"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name}</span>${r.next ? `<span class="sub">Next: ${esc(r.next)}</span>` : `<span class="sub">Top of the scale</span>`}</div>`; }).join("") +
+      `<p class="assess-foot">Approximate standards for ${prof.sex === "female" ? "women" : "men"}, scaled to bodyweight. A starting point, not a ranking.${st.body_fat ? ` Body fat ${st.body_fat}%: ${esc(bodyFatLabel(st.body_fat, prof.sex))} on a general fitness chart (not scored).` : ""}</p>`;
+    if (!prof.touchedLevel) profLevel.set(a.overall);
+  }
+  sheet.addEventListener("input", (e) => { if (e.target.closest(".stat-block")) readout(); });
+  $("#profileLevels").addEventListener("change", () => { prof.touchedLevel = true; });
+
   function openProfile() {
-    if (!signedIn()) return openSignin("Sign in to save your level.");
-    $("#prName").value = state.me ? state.me.name : "";
-    profLevel.set(state.me ? state.me.level : "");
+    if (!signedIn()) return openSignin("Sign in to add your stats.");
+    const me = state.me || {};
+    $("#prName").value = me.name || "";
+    prof.sex = me.sex || ""; prof.unit = (me.stats && me.stats.unit) || "kg"; prof.touchedLevel = !!me.level;
+    paintSex(); fillStats(me.stats || {});
+    profLevel.set(me.level || assess({ ...(me.stats || {}), sex: me.sex }).overall || "");
+    $("#prContact").value = me.contact || "";
     $("#profileError").textContent = "";
     openSheet("profileSheet");
   }
@@ -332,12 +387,89 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
   $("#acctBtn").addEventListener("click", () => (signedIn() ? openProfile() : openSignin()));
   $("#profileForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if ($("#st-mile").value.trim() && !parseMile($("#st-mile").value)) { $("#profileError").textContent = "Write your mile time like 8:30."; return; }
     try {
-      const r = await api.saveProfile({ name: $("#prName").value, level: profLevel.get() || null });
+      const r = await api.saveProfile({ name: $("#prName").value, level: profLevel.get() || null, stats: { ...readStats(), sex: prof.sex || null }, contact: $("#prContact").value });
       state.me = r.me; closeSheet("profileSheet"); toast("Saved."); await load();
     } catch (err) { $("#profileError").textContent = err.reason || err.message; }
   });
   $("#signoutBtn").addEventListener("click", async () => { await signOut(); closeSheet("profileSheet"); state.filter = "all"; toast("Signed out."); await load(); });
+
+  /* ════════════ members + connections ════════════ */
+  const unitOf = () => (state.me && state.me.stats && state.me.stats.unit) || "kg";
+  function statList(m) {
+    const st = m.stats || {}, u = unitOf(), out = [];
+    const a = assess({ ...st, sex: m.sex });
+    const tier = Object.fromEntries(a.rows.map((r) => [r.key, r.level]));
+    const mass = (kg) => `${round1(fromKg(kg, u))} ${u}`;
+    if (st.height_cm) out.push(["Height", u === "lb" ? `${Math.floor(st.height_cm / 2.54 / 12)}′ ${Math.round((st.height_cm / 2.54) % 12)}″` : `${st.height_cm} cm`]);
+    if (st.weight_kg) out.push(["Bodyweight", mass(st.weight_kg)]);
+    if (st.body_fat) out.push(["Body fat", `${st.body_fat}%`]);
+    for (const k of ["bench", "squat", "deadlift", "curl"]) if (st[k]) out.push([STANDARDS[k].label, mass(st[k]), tier[k]]);
+    if (st.mile) out.push(["Mile", fmtMile(st.mile), tier.mile]);
+    if (st.cardio) out.push(["Steady cardio", `${st.cardio} min`, tier.cardio]);
+    if (!out.length) return `<p class="muted small">No stats added yet.</p>`;
+    return `<div class="stat-list">${out.map(([k, v, t]) => `<div><span class="k">${esc(k)}</span><span class="v">${t ? `<span class="dot ${t}" aria-hidden="true"></span>` : ""}${esc(v)}</span></div>`).join("")}</div>`;
+  }
+  const connectButtons = (m) => ({
+    none: `<div class="field-group"><label class="label small-label" for="cNote">Add a note <span class="muted">(optional)</span></label><input class="field" id="cNote" maxlength="80" placeholder="e.g. Good session today, train again?"></div><button type="button" class="btn btn-primary" data-conn="connect">Connect</button>`,
+    outgoing: `<p class="small muted">Request sent. You'll see their stats once they say yes.</p><button type="button" class="btn btn-secondary" data-conn="cancel">Cancel request</button>`,
+    incoming: `${m.note ? `<p class="quote">“${esc(m.note)}”</p>` : ""}<div class="row"><button type="button" class="btn btn-primary" data-conn="accept">Accept</button><button type="button" class="btn btn-secondary" data-conn="decline">Decline</button></div>`,
+    connected: `<button type="button" class="btn btn-ghost" data-conn="remove">Remove connection</button>`,
+    self: `<button type="button" class="btn btn-secondary" data-conn="edit">Edit my stats</button>`,
+  }[m.connection] || "");
+  let memberId = null;
+  async function openMember(id) {
+    memberId = id;
+    $("#memberName").textContent = "…"; $("#memberBody").innerHTML = `<p class="muted">Loading…</p>`;
+    openSheet("memberSheet");
+    try {
+      const { member: m } = await api.member(id);
+      const l = m.level && levelById(m.level);
+      $("#memberName").textContent = m.connection === "self" ? "You" : m.name;
+      const open = m.connection === "connected" || m.connection === "self";
+      $("#memberBody").innerHTML = `
+        <div class="row">${l ? `<span class="badge ${l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name}</span>` : `<span class="pill">Level not set</span>`}
+          ${m.connection === "connected" ? `<span class="pill pill-ok">Connected</span>` : ""}${m.sample ? `<span class="pill">Sample</span>` : ""}</div>
+        ${open ? statList(m) + (m.contact ? `<div class="field-group"><span class="label small-label">Contact</span><p>${esc(m.contact)}</p></div>` : (m.connection === "connected" ? `<p class="small muted">They haven't shared a contact line.</p>` : ""))
+          : `<p class="small muted">Stats and contact details are shared only between connections.</p>`}
+        ${signedIn() ? connectButtons(m) : `<button type="button" class="btn btn-primary" data-open-signin>Sign in to connect</button>`}`;
+    } catch (err) { $("#memberBody").innerHTML = `<p class="form-error">${esc(err.reason || err.message)}</p>`; }
+  }
+  $("#memberBody").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-conn]"); if (!b) return;
+    const act = b.dataset.conn;
+    if (act === "edit") { closeSheet("memberSheet"); return openProfile(); }
+    b.disabled = true;
+    try {
+      if (act === "connect") { await api.connect(memberId, ($("#cNote") || {}).value || ""); toast(LIVE ? "Request sent." : "Request sent. Sample members say yes after a moment."); }
+      if (act === "accept") { await api.respond(memberId, true); toast("Connected."); }
+      if (act === "decline") { await api.respond(memberId, false); toast("Declined. They won't be told."); }
+      if (act === "cancel" || act === "remove") { await api.disconnect(memberId); toast(act === "cancel" ? "Request cancelled." : "Connection removed."); }
+      await openMember(memberId); drawPeople();
+    } catch (err) { toast(err.reason || err.message); b.disabled = false; }
+  });
+
+  async function drawPeople() {
+    const ins = signedIn();
+    $("#peopleSignedOut").hidden = ins; $("#peopleSignedIn").hidden = !ins;
+    if (!ins) { $("#reqCount").hidden = true; return; }
+    let c;
+    try { c = await api.connections(); } catch (_e) { return; }
+    $("#reqCount").textContent = c.incoming.length; $("#reqCount").hidden = !c.incoming.length;
+    const person = (m, extra = "") => {
+      const l = m.level && levelById(m.level);
+      return `<li class="card person" data-member-card="${esc(m.id)}"><div class="person-top"><span class="avatar">${esc(initials(m.name))}</span><div><p class="s-focus">${esc(m.name)}</p>${l ? `<span class="badge ${l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name}</span>` : ""}</div></div>${extra}<div class="row"><button type="button" class="btn btn-secondary btn-sm" data-member="${esc(m.id)}">${m.connection === "incoming" ? "Answer" : "View"}</button></div></li>`;
+    };
+    $("#peopleIncomingWrap").hidden = !c.incoming.length;
+    $("#peopleIncoming").innerHTML = c.incoming.map((m) => person(m, m.note ? `<p class="quote">“${esc(m.note)}”</p>` : "")).join("");
+    $("#peopleConnected").innerHTML = c.connected.length ? c.connected.map((m) => person(m, statList(m))).join("")
+      : `<li class="empty"><h3>No connections yet</h3><p class="muted small">Tap a host's name or a partner on any card to see their profile and connect.</p></li>`;
+    $("#peopleOutgoingWrap").hidden = !c.outgoing.length;
+    $("#peopleOutgoing").innerHTML = c.outgoing.map((m) => person(m, `<p class="small muted">Waiting for a yes.</p>`)).join("");
+  }
+  $("#view-people").addEventListener("click", (e) => { const w = e.target.closest("[data-member]"); if (w) openMember(w.dataset.member); });
+  document.addEventListener("spotme:connections", () => { drawPeople(); if ($("#memberSheet").open && memberId) openMember(memberId); });
 
   /* ════════════ report ════════════ */
   const REASONS = ["Spam or fake", "Unsafe or harassing", "Wrong level or misleading", "No-show", "Something else"];
@@ -402,10 +534,11 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
 
   /* ════════════ views (#board / #mine) ════════════ */
   function route() {
-    const v = location.hash === "#mine" ? "mine" : "board";
+    const v = location.hash === "#mine" ? "mine" : location.hash === "#people" ? "people" : "board";
     document.querySelectorAll("[data-view-panel]").forEach((p) => { p.hidden = p.dataset.viewPanel !== v; });
     document.querySelectorAll(".tabs [data-view]").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     if (v === "mine") drawMine();
+    if (v === "people") drawPeople();
   }
   window.addEventListener("hashchange", route);
 
@@ -413,8 +546,8 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
   function drawAll() {
     const name = state.me && state.me.name;
     $("#acctBtn").textContent = signedIn() ? (name || "My profile") : "Sign in";
-    $("#levelBtn").textContent = state.me && state.me.level ? `My level: ${levelById(state.me.level).name}` : "Set my level";
-    drawBarbell(); drawChips(); drawCards(); drawMine();
+    $("#levelBtn").textContent = state.me && state.me.level ? `My stats · ${levelById(state.me.level).name}` : "Add my stats";
+    drawBarbell(); drawChips(); drawCards(); drawMine(); drawPeople();
   }
   async function load() {
     try {

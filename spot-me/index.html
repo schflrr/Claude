@@ -21,6 +21,7 @@
       <nav class="tabs" aria-label="Views">
         <a href="#board" data-view="board" aria-current="page">Board</a>
         <a href="#mine" data-view="mine">My sessions</a>
+        <a href="#people" data-view="people">People <span class="tab-count" id="reqCount" hidden></span></a>
       </nav>
       <button type="button" class="btn btn-secondary btn-sm acct-btn" id="acctBtn">Sign in</button>
     </div>
@@ -43,7 +44,7 @@
       </figure>
       <div class="row">
         <button type="button" class="btn btn-brand" id="postBtn">+ Post a session</button>
-        <button type="button" class="btn btn-secondary" id="levelBtn">Set my level</button>
+        <button type="button" class="btn btn-secondary" id="levelBtn">Add my stats</button>
       </div>
       <p class="safety" role="note"><b>Safety</b><span>Use a spotter on heavy lifts, agree on a meeting spot inside the gym first, and leave any session that doesn't feel right.</span></p>
     </div>
@@ -91,6 +92,23 @@
       </div>
     </div>
   </section>
+
+  <!-- ═══ PEOPLE (connections) ═══ -->
+  <section id="view-people" data-view-panel="people" hidden>
+    <div class="hero gutter container">
+      <p class="eyebrow">People</p>
+      <h1 class="h1">Your connections</h1>
+      <p class="lede">Connect with people you've lifted with. Once you're both in, you can see each other's stats and the contact line each of you chose to share.</p>
+    </div>
+    <div class="board gutter container">
+      <div id="peopleSignedOut" hidden><div class="empty"><h3>Sign in to connect</h3><p class="muted small">Tap any host or partner on the board to see their level and send a request.</p><button type="button" class="btn btn-primary" data-open-signin>Sign in</button></div></div>
+      <div id="peopleSignedIn" class="stack" style="--stack-gap:28px" hidden>
+        <div class="stack" style="--stack-gap:12px" id="peopleIncomingWrap"><h2 class="h3">Requests</h2><ul class="cards" id="peopleIncoming"></ul></div>
+        <div class="stack" style="--stack-gap:12px"><h2 class="h3">Connected</h2><ul class="cards" id="peopleConnected"></ul></div>
+        <div class="stack" style="--stack-gap:12px" id="peopleOutgoingWrap"><h2 class="h3">Sent</h2><ul class="cards" id="peopleOutgoing"></ul></div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer class="site-footer">
@@ -119,10 +137,7 @@
       <div class="level-pick" id="postLevels"></div>
     </fieldset>
 
-    <details class="est" id="postEst">
-      <summary>Not sure? Estimate my level</summary>
-      <div class="est-body" data-estimator></div>
-    </details>
+    <div class="est-out" id="postStatsHint"></div>
 
     <div class="field-group">
       <label class="label" for="pGym">Gym or place</label>
@@ -144,6 +159,12 @@
         <div class="stepper" id="pPartners" role="radiogroup" aria-labelledby="pPartnersLabel"></div>
       </div>
     </div>
+
+    <fieldset>
+      <legend class="label">Open to</legend>
+      <div class="choice-row" id="pOpenTo" role="radiogroup" aria-label="Open to"></div>
+      <span class="hint" id="pOpenToHint"></span>
+    </fieldset>
 
     <fieldset>
       <legend class="label">Training focus</legend>
@@ -176,19 +197,63 @@
   </form>
 </dialog>
 
-<!-- ═══ PROFILE / LEVEL ═══ -->
+<!-- ═══ PROFILE + STATS ═══ -->
 <dialog class="sheet" id="profileSheet" aria-labelledby="profileTitle">
   <form class="sheet-inner" id="profileForm" novalidate>
-    <div class="sheet-head"><h2 class="h2" id="profileTitle">My level</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="sheet-head"><h2 class="h2" id="profileTitle">My profile and stats</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <p class="small muted">Put your real numbers. Your level comes from strength and running standards for your sex and bodyweight. Only people you connect with see your stats; everyone else sees your name and level.</p>
+
     <div class="field-group"><label class="label" for="prName">Name other members see</label><input class="field" id="prName" maxlength="40" autocomplete="name"></div>
-    <fieldset><legend class="label">My level</legend><div class="level-pick" id="profileLevels"></div></fieldset>
-    <details class="est" id="profileEst"><summary>Estimate it from my lifts</summary><div class="est-body" data-estimator></div></details>
+    <div class="two-col">
+      <fieldset><legend class="label">Standards for</legend><div class="stepper" id="prSex" role="radiogroup" aria-label="Standards for"></div></fieldset>
+      <fieldset><legend class="label">Units</legend><div class="stepper" id="prUnit" role="radiogroup" aria-label="Units"></div></fieldset>
+    </div>
+
+    <fieldset class="stat-block"><legend class="label">Body</legend>
+      <div class="stat-grid-in">
+        <div class="field-group" data-unit="kg"><label class="label small-label" for="st-height_cm">Height (cm)</label><input class="field" id="st-height_cm" data-stat="height_cm" type="number" inputmode="decimal" step="any"></div>
+        <div class="field-group" data-unit="lb"><span class="label small-label" id="st-ft-label">Height (ft, in)</span><div class="ft-in"><input class="field" id="st-ft" type="number" inputmode="numeric" min="3" max="8" aria-labelledby="st-ft-label" placeholder="ft"><input class="field" id="st-in" type="number" inputmode="decimal" min="0" max="11.9" step="any" aria-label="inches" placeholder="in"></div></div>
+        <div class="field-group"><label class="label small-label" for="st-weight_kg">Bodyweight (<span data-u>kg</span>)</label><input class="field" id="st-weight_kg" data-stat="weight_kg" data-mass type="number" inputmode="decimal" step="any"></div>
+        <div class="field-group"><label class="label small-label" for="st-body_fat">Body fat % (approx.)</label><input class="field" id="st-body_fat" data-stat="body_fat" type="number" inputmode="decimal" step="any"></div>
+      </div>
+    </fieldset>
+
+    <fieldset class="stat-block"><legend class="label">Strength <span class="muted" style="font-weight:400">(best single rep, <span data-u>kg</span>)</span></legend>
+      <div class="stat-grid-in">
+        <div class="field-group"><label class="label small-label" for="st-bench">Bench press</label><input class="field" id="st-bench" data-stat="bench" data-mass type="number" inputmode="decimal" step="any"></div>
+        <div class="field-group"><label class="label small-label" for="st-squat">Squat</label><input class="field" id="st-squat" data-stat="squat" data-mass type="number" inputmode="decimal" step="any"></div>
+        <div class="field-group"><label class="label small-label" for="st-deadlift">Deadlift</label><input class="field" id="st-deadlift" data-stat="deadlift" data-mass type="number" inputmode="decimal" step="any"></div>
+        <div class="field-group"><label class="label small-label" for="st-curl">Dumbbell curl (one arm)</label><input class="field" id="st-curl" data-stat="curl" data-mass type="number" inputmode="decimal" step="any"></div>
+      </div>
+    </fieldset>
+
+    <fieldset class="stat-block"><legend class="label">Cardio</legend>
+      <div class="stat-grid-in">
+        <div class="field-group"><label class="label small-label" for="st-mile">Mile time (m:ss)</label><input class="field" id="st-mile" inputmode="numeric" placeholder="8:30" maxlength="5"></div>
+        <div class="field-group"><label class="label small-label" for="st-cardio">Longest steady cardio (min)</label><input class="field" id="st-cardio" data-stat="cardio" type="number" inputmode="numeric" step="1"></div>
+      </div>
+    </fieldset>
+
+    <div class="assess" id="prAssess" aria-live="polite"></div>
+
+    <fieldset><legend class="label">My level</legend><div class="level-pick" id="profileLevels"></div><span class="hint">Picked for you from your stats. Change it if it doesn't fit.</span></fieldset>
+
+    <div class="field-group"><label class="label" for="prContact">Contact for connections <span class="muted" style="font-weight:400">(optional)</span></label><input class="field" id="prContact" maxlength="80" placeholder="e.g. Instagram handle or a number"><span class="hint">Only people you've connected with see this. Never shown on the board.</span></div>
+
     <p class="form-error" id="profileError" role="alert"></p>
     <div class="sheet-foot">
       <button type="button" class="btn btn-ghost" id="signoutBtn">Sign out</button>
       <button type="submit" class="btn btn-primary">Save</button>
     </div>
   </form>
+</dialog>
+
+<!-- ═══ MEMBER ═══ -->
+<dialog class="sheet" id="memberSheet" aria-labelledby="memberName">
+  <div class="sheet-inner">
+    <div class="sheet-head"><h2 class="h2" id="memberName"></h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div id="memberBody" class="stack" style="--stack-gap:16px"></div>
+  </div>
 </dialog>
 
 <!-- ═══ REPORT ═══ -->

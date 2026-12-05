@@ -1,0 +1,6 @@
+server
+scripts
+package.json
+README.md
+wrangler.jsonc
+.assetsignore

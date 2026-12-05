@@ -1,0 +1,187 @@
+-- Spot Me: the database (Supabase Postgres). Run once in the Supabase SQL editor, or `supabase db push`
+-- with this file as the first migration. Safe to re-run: every statement is "if not exists" / "or replace".
+--
+-- Patterns carried over from the Lumevina backend: row level security on every table with no browser
+-- policies (the edge functions use the service role and enforce the rules in code), a send-once ledger
+-- (sent_messages) and a rate-limit log (request_log). The reports table follows Bite Club's shape
+-- (subject + reason + a moderator's recorded outcome).
+--
+-- Times: starts_at is the real instant. date + start_min + tz keep the wall-clock time the host typed,
+-- which is what the board shows ("Today 6:00 PM" at that gym).
+
+create extension if not exists pgcrypto;
+
+-- ── members ──
+create table if not exists lifters (
+  id               uuid primary key references auth.users (id) on delete cascade,
+  email            text not null,                        -- private: never sent to other members
+  display_name     text not null check (length(display_name) between 1 and 40),
+  level            text check (level in ('beginner', 'intermediate', 'advanced', 'elite')),
+  sex              text check (sex in ('male', 'female')),  -- for the standards and women-only / men-only sessions; never shown to others
+  stats            jsonb not null default '{}'::jsonb,      -- metric: height_cm, weight_kg, body_fat, bench, squat, deadlift, curl (kg), mile (s), cardio (min)
+  contact          text not null default '' check (length(contact) <= 80),  -- shown to accepted connections only
+  email_ok         boolean not null default true,        -- reminders and join notices
+  feed_token_hash  text unique,                          -- sha256 of the private calendar-feed token; the token itself is never stored
+  banned_at        timestamptz,                          -- set by a moderator: can still read the board, can't post or join
+  created_at       timestamptz not null default now()
+);
+
+-- ── sessions ("I'm lifting here, join me") ──
+create table if not exists lift_sessions (
+  id               uuid primary key default gen_random_uuid(),
+  host_id          uuid not null references lifters (id) on delete cascade,
+  level            text not null check (level in ('beginner', 'intermediate', 'advanced', 'elite')),
+  gym              text not null check (length(gym) between 2 and 60),
+  date             date not null,
+  start_min        int  not null check (start_min between 0 and 1439),
+  tz               text not null default 'UTC',
+  starts_at        timestamptz not null,
+  focus            text not null check (focus in ('Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Powerlifting', 'Olympic lifts', 'Arms & shoulders')),
+  partners_wanted  int  not null check (partners_wanted between 1 and 4),
+  note             text not null default '' check (length(note) <= 160),
+  open_to          text not null default 'everyone' check (open_to in ('everyone', 'women', 'men')),
+  status           text not null default 'open' check (status in ('open', 'cancelled')),
+  cancelled_at     timestamptz,
+  hidden_at        timestamptz,                          -- taken off the board by reports or a moderator
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+create index if not exists lift_sessions_board on lift_sessions (starts_at) where status = 'open' and hidden_at is null;
+create index if not exists lift_sessions_host on lift_sessions (host_id, starts_at);
+
+-- ── who joined (the "booking") ──
+create table if not exists lift_partners (
+  session_id  uuid not null references lift_sessions (id) on delete cascade,
+  lifter_id   uuid not null references lifters (id) on delete cascade,
+  joined_at   timestamptz not null default now(),
+  primary key (session_id, lifter_id)
+);
+create index if not exists lift_partners_lifter on lift_partners (lifter_id);
+
+-- ── connections between members (opt-in both ways) ──
+-- One row per pair, whoever asked first. Accepted connections see each other's stats and contact line.
+create table if not exists lift_connections (
+  requester_id  uuid not null references lifters (id) on delete cascade,
+  addressee_id  uuid not null references lifters (id) on delete cascade,
+  status        text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+  note          text not null default '' check (length(note) <= 80),
+  created_at    timestamptz not null default now(),
+  responded_at  timestamptz,
+  primary key (requester_id, addressee_id),
+  check (requester_id <> addressee_id)
+);
+create unique index if not exists lift_connections_pair on lift_connections (least(requester_id, addressee_id), greatest(requester_id, addressee_id));
+create index if not exists lift_connections_addressee on lift_connections (addressee_id, status);
+
+-- ── reports (Bite Club shape) ──
+create table if not exists lift_reports (
+  id            uuid primary key default gen_random_uuid(),
+  reporter_id   uuid not null references lifters (id) on delete cascade,
+  subject_type  text not null check (subject_type in ('session', 'lifter')),
+  subject_id    uuid not null,
+  reason        text not null check (length(reason) between 1 and 80),
+  details       text not null default '' check (length(details) <= 280),
+  status        text not null default 'open' check (status in ('open', 'actioned', 'dismissed')),
+  created_at    timestamptz not null default now(),
+  resolved_at   timestamptz,
+  resolution    text check (length(resolution) <= 200),
+  unique (reporter_id, subject_type, subject_id)          -- one report per person per thing
+);
+create index if not exists lift_reports_open on lift_reports (status, created_at);
+
+-- ── plumbing (same as Lumevina) ──
+create table if not exists sent_messages (
+  id       bigint generated always as identity primary key,
+  kind     text not null,                                -- 'lift_join', 'lift_reminder'
+  ref      text not null,                                -- '<session id>:<lifter id>'
+  email    text,
+  sent_at  timestamptz not null default now(),
+  unique (kind, ref)
+);
+create table if not exists request_log (
+  key  text not null,
+  at   timestamptz not null default now()
+);
+create index if not exists request_log_key_at on request_log (key, at);
+
+-- ── row level security: on everywhere; members read only their own profile row ──
+alter table lifters        enable row level security;
+alter table lift_sessions  enable row level security;
+alter table lift_partners  enable row level security;
+alter table lift_reports   enable row level security;
+alter table lift_connections enable row level security;
+alter table sent_messages  enable row level security;
+alter table request_log    enable row level security;
+drop policy if exists "own profile" on lifters;
+create policy "own profile" on lifters for select using (auth.uid() = id);
+
+-- ── the three writes that must not race ──
+
+-- Post: one upcoming open session per host. The advisory lock makes two quick taps (or two tabs) post once.
+create or replace function lift_post(p_host uuid, p_row jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare new_id uuid;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_host::text, 0));
+  if exists (select 1 from lift_sessions where host_id = p_host and status = 'open' and hidden_at is null and starts_at > now()) then
+    return jsonb_build_object('reason', 'open_exists');
+  end if;
+  insert into lift_sessions (host_id, level, gym, date, start_min, tz, starts_at, focus, partners_wanted, note, open_to)
+  values (p_host, p_row->>'level', p_row->>'gym', (p_row->>'date')::date, (p_row->>'start_min')::int, p_row->>'tz',
+          (p_row->>'starts_at')::timestamptz, p_row->>'focus', (p_row->>'partners_wanted')::int, coalesce(p_row->>'note', ''),
+          coalesce(p_row->>'open_to', 'everyone'))
+  returning id into new_id;
+  return jsonb_build_object('id', new_id);
+end $$;
+
+-- Join: locks the session row, so the last open spot goes to exactly one person.
+create or replace function lift_join(p_session uuid, p_lifter uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare s lift_sessions; n int; who text;
+begin
+  select * into s from lift_sessions where id = p_session for update;
+  if not found or s.status <> 'open' or s.hidden_at is not null then return 'gone'; end if;
+  if s.starts_at <= now() then return 'started'; end if;
+  if s.host_id = p_lifter then return 'host'; end if;
+  if s.open_to <> 'everyone' then
+    select sex into who from lifters where id = p_lifter;
+    if who is null or (s.open_to = 'women' and who <> 'female') or (s.open_to = 'men' and who <> 'male') then return 'open_to'; end if;
+  end if;
+  if exists (select 1 from lift_partners where session_id = p_session and lifter_id = p_lifter) then return 'already'; end if;
+  select count(*) into n from lift_partners where session_id = p_session;
+  if n >= s.partners_wanted then return 'full'; end if;
+  insert into lift_partners (session_id, lifter_id) values (p_session, p_lifter);
+  return 'ok';
+end $$;
+
+-- Edit: same row lock, so partners_wanted can't drop below the people who already joined.
+create or replace function lift_edit(p_session uuid, p_host uuid, p_row jsonb) returns text
+language plpgsql security definer set search_path = public as $$
+declare s lift_sessions; n int;
+begin
+  select * into s from lift_sessions where id = p_session for update;
+  if not found or s.host_id <> p_host then return 'not_host'; end if;
+  if s.status <> 'open' or s.hidden_at is not null then return 'gone'; end if;
+  if s.starts_at <= now() then return 'started'; end if;
+  select count(*) into n from lift_partners where session_id = p_session;
+  if (p_row->>'partners_wanted')::int < n then return 'below_joined'; end if;
+  update lift_sessions set level = p_row->>'level', gym = p_row->>'gym', date = (p_row->>'date')::date,
+    start_min = (p_row->>'start_min')::int, starts_at = (p_row->>'starts_at')::timestamptz, focus = p_row->>'focus',
+    partners_wanted = (p_row->>'partners_wanted')::int, note = coalesce(p_row->>'note', ''),
+    open_to = coalesce(p_row->>'open_to', 'everyone'), updated_at = now()
+  where id = p_session;
+  return 'ok';
+end $$;
+
+revoke all on function lift_post(uuid, jsonb), lift_join(uuid, uuid), lift_edit(uuid, uuid, jsonb) from public, anon, authenticated;
+grant execute on function lift_post(uuid, jsonb), lift_join(uuid, uuid), lift_edit(uuid, uuid, jsonb) to service_role;
+
+-- ── hourly reminders (pg_cron + pg_net, as in Lumevina). Fill in the project ref and store CRON_KEY in Vault first:
+--   select vault.create_secret('<the same value as the CRON_KEY function secret>', 'spotme_cron_key');
+-- select cron.schedule('spotme-reminders', '7 * * * *', $$
+--   select net.http_post(
+--     url := 'https://<project-ref>.supabase.co/functions/v1/spotme-reminders',
+--     headers := jsonb_build_object('Content-Type', 'application/json',
+--       'x-cron-key', (select decrypted_secret from vault.decrypted_secrets where name = 'spotme_cron_key')),
+--     body := '{}'::jsonb);
+-- $$);
