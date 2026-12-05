@@ -66,10 +66,14 @@ SFX laid over a meme hold or freeze should land about level with the voice (-14 
   moments that are really there and ask the owner for the later timestamp (Steve haircut stream, 2026-12-03).
 
 ## Approved moves (use when a similar moment comes up)
+**Voice effects are part of every first pass (owner, 2026-12-05).** Look at each clip for one line that suits the deep voice (deadpan, anticlimax, "I'm cooked", a big claim) or the high-pitched voice (panic, excitement, a scream, a brag) and use it when it fits. Usually 1, at most 2 per clip. They don't count towards the 3-SFX limit but must not land on the same beat as a sound effect. The words stay exactly as said: an effect changes pitch and speed only, never what someone said. Don't use one on a sponsor's line or to mock a creator.
+
 | Move | When it fits | First approved on |
 |---|---|---|
 | Slow deep voice 0.625× (not 0.5×), pitch down | Deadpan/anticlimax line ("It was very clean", "I can't tell the difference") | Steve Aura, Ben 01/03, Gator |
 | Rising-pitch count (+1 tone per number, octave at the top, snap back for the punchline) | Streamer counts something up | Steve Sack Count |
+| High-pitched voice: `tools/slow_voice.py <in> <out> <a> <b> --tempo 1.0 --pitch 1.5` (pitch only, same speed) | An over-excited, panicked or squeaky line; a scream; a smug brag; a hype "LET'S GO" | (standing rule, 2026-12-05) |
+| Pitched SFX: a library sound pitched up (squeaky) or down (heavy) with rubberband | A tiny or silly moment (squeak), or a slow-motion fail (deep) | (standing rule, 2026-12-05) |
 | Sad ending: dark grey freeze + oh-no-no-no laugh, fade to black | A real L at the end | Foltyn Robbery / First Drive |
 | Deal-with-it glasses + B&W freeze (+ Rizz) | A smug "I did it" right before it goes wrong | Emiru 01 |
 | Unimpressed / skeptical kid + "Really?" (+ static) | Someone says something ridiculous or contradictory | Gator, Aura, Emiru 04 |
