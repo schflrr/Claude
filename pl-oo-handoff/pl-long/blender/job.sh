@@ -4,6 +4,7 @@
 # Env: SPP, RES, DEVICE (OPTIX), PY (Blender's python, default /bl/bin/python).
 cd "$(dirname "$0")/.."; PY=${PY:-/bl/bin/python}; mkdir -p seg png fin
 for b in "$@"; do
+  case $b in f*) f=${b#f}; KK=10; [ $f -ge 11400 ] && [ $f -lt 14850 ] && KK=10000; K=$KK $PY blender/build.py exp bench 0 16500 $f; continue;; esac   # benchmark: one frame, no finish
   s=$(printf "%03d" $b); [ -s seg/B$s.mp4 ] && continue
   i0=$((b*150)); i1=$(( i0+150 < 16500 ? i0+150 : 16500 ))
   KK=10; [ $b -ge 76 ] && [ $b -le 98 ] && KK=10000   # 6:20-8:15: micro chapters built at 1e4x

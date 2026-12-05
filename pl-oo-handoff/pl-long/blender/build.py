@@ -196,18 +196,18 @@ def focus(i):
     real = d / K; cd.dof.aperture_fstop = FSTOP * max(1.0, (0.05 / max(real, 1e-7)) ** 0.6)   # keep macro shots from going all blur
 # render settings
 sc.render.engine = "CYCLES"; cy = sc.cycles; cy.device = "CPU"; cy.samples = SPP; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.02
-cy.use_denoising = True; cy.denoiser = "OPENIMAGEDENOISE"; cy.max_bounces = 6; cy.diffuse_bounces = 3; cy.glossy_bounces = 3; cy.transmission_bounces = 6
+cy.use_denoising = True; cy.denoiser = "OPENIMAGEDENOISE"; cy.max_bounces = int(os.environ.get("BOUNCES", "5")); cy.diffuse_bounces = 2; cy.glossy_bounces = 2; cy.transmission_bounces = 5
 cy.caustics_reflective = False; cy.caustics_refractive = False; cy.blur_glossy = 1.0
 sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 0.5
 sc.render.resolution_x, sc.render.resolution_y = int(W0 * RES), int(H0 * RES); sc.render.resolution_percentage = 100
 sc.render.fps = 30; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = float(os.environ.get("EXPO", "0.0"))
-sc.render.image_settings.file_format = "PNG"; sc.render.film_transparent = False
+sc.render.use_persistent_data = True; sc.render.image_settings.file_format = "PNG"; sc.render.film_transparent = False
 cy.film_exposure = 1.0
 sc.render.threads_mode = "FIXED"; sc.render.threads = int(os.environ.get("THREADS", "4"))
 if os.environ.get("DEVICE"):   # GPU render (e.g. DEVICE=OPTIX or CUDA on a rented card); same samples and settings as the CPU
     pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = os.environ["DEVICE"]; pr.get_devices()
     for d in pr.devices: d.use = d.type != "CPU"
-    cy.device = "GPU"; sc.render.threads_mode = "AUTO"; print("devices", [(d.name, d.type, d.use) for d in pr.devices], flush=True)
+    cy.device = "GPU"; sc.render.threads_mode = "AUTO"; cy.denoising_use_gpu = True; print("devices", [(d.name, d.type, d.use) for d in pr.devices], flush=True)
 import time
 def inside_objs():
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); cw = cam.matrix_world; o = cw.translation.copy(); q = cw.to_quaternion(); bad = set()
