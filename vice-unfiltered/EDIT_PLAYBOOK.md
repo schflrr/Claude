@@ -108,7 +108,7 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   headline matches the title's hook. Never claim something the clip doesn't show (no invented timings, no edit effects
   presented as real, nothing negative about the creator or sponsor). Keep the previous title as the backup option.
 - **Emoji in titles and hook boxes (owner, 2026-12-03):** one emoji at most, picked for that moment (👀 sneaking, 🗿 statue,
-  🕷️ spider, 😳 a shocking number), and some titles none. 😭 is not the default: at most one clip per creator batch may use
+  🕷️ spider, 😳 a shocking number). **About 1 in 8 posts has no emoji at all** (title and both captions; owner, 2026-12-05), spread across creators, at least one per creator batch of 8. 😭 is not the default: at most one clip per creator batch may use
   it, and never two emoji stacked.
 - **No double quacks (owner, 2026-12-03):** at most one quack per clip. Any other swear is cut out when the cut is
   clean (a breath either side, no jump in meaning), otherwise hard-muted under a short sound that fits that beat (e.g. a
