@@ -2,7 +2,7 @@
 block when idle, fetch its segment to seg/, repeat; terminate the pod when the queue is empty. Safe to restart: blocks with a
 segment in seg/ are skipped, and a pod still busy is waited for and its segments fetched first.
 Usage: python driver.py PODS_JSON JOB_TGZ   (PODS_JSON: [{"id","tok"}, ...])"""
-import json, os, subprocess, sys, threading, time, urllib.request
+import json, os, re, statistics, subprocess, sys, threading, time, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); SEG = os.path.join(HERE, "../seg"); os.makedirs(SEG, exist_ok=True)
 PODS, TGZ = json.load(open(sys.argv[1])), sys.argv[2]
 ENV = {"SPP": "12", "RES": "1.0", "DEVICE": "OPTIX"}
@@ -35,6 +35,11 @@ def fetch(p):
 def terminate(p):
     q = json.dumps({"query": 'mutation { podTerminate(input: {podId: "%s"}) }' % p["id"]})
     subprocess.run(["curl", "-s", "-m", "60", "https://api.runpod.io/graphql", "-H", "Content-Type: application/json", "-d", q], capture_output=True); log(p["id"], "terminated")
+def slow(s):   # a healthy RTX 4090 renders a frame in ~1.5-4 s; a machine whose card isn't visible falls back to its CPU at 40-75 s
+    L = s.get("render_log", "")
+    if "devices [" in L and "OPTIX" not in L.split("devices [")[-1][:400]: return True
+    ts = [float(x) for x in re.findall(r"frame \d+ ([\d.]+) s", L)][-6:]
+    return len(ts) >= 4 and statistics.median(ts) > float(os.environ.get("SLOW", "25"))
 def run(p):
     while True:   # setup
         s = st(p)
@@ -56,11 +61,17 @@ def run(p):
         while True:
             s = st(p)
             if s and s["render"] != "running": break
+            if s and slow(s): log(p["id"], "too slow / no GPU, dropping it:", s["render_log"][-200:].replace("\n", " ")); claimed.discard(tuple(it)); terminate(p); return
             fetch(p); time.sleep(30)
         fetch(p)
         miss = [b for b in it if not have(b)]
         if miss: log(p["id"], "missing after run", miss, (s or {}).get("render_log", "")[-300:]); claimed.discard(tuple(it)); time.sleep(10)
     terminate(p)
+for p in PODS:   # after a restart: a pod already busy keeps its block; claim it so nobody renders it twice
+    s = st(p); fr = re.findall(r"frame (\d+) ", (s or {}).get("render_log", "")) if s and s["render"] == "running" else []
+    if fr:
+        b = int(fr[-1]) // 150; it = next((x for x in items if b in x), None)
+        if it: claimed.add(tuple(it)); log(p["id"], "busy with", it)
 ts = [threading.Thread(target=run, args=(p,)) for p in PODS]
 for t in ts: t.start()
 for t in ts: t.join()
