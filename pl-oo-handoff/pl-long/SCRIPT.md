@@ -1,157 +1,196 @@
 # Possibility Lab long film: What If You Got Smaller Every 10 Seconds?
 
-**Draft 1 for the owner's approval (5 Dec 2026).** Nothing is built yet.
+**Draft 2 for the owner's review (5 Dec 2026).** Nothing is built yet. Draft 1 is in git history.
 
 ## Format
-- 16:9, 4K delivery (Blender renders at 2560×1440 and is upscaled to 3840×2160), under 380 MB, **9:10**.
-- On-screen words only, no voiceover. It must work on mute, like the Short.
+- 16:9, 9:10 (16,500 frames at 30 fps).
+- Rendered in Blender at 2560×1440 and upscaled to 3840×2160. Under 380 MB.
+- On-screen words only. The film must work on mute.
 
-## World and character
-- The same world as the Short: the kitchen corner (chair, tile seam, woven runner, one shoe, the keys, the copper coin).
-- The same small, blue, faceless clay figure and the same lighting.
-- Every chapter happens a little closer to the shoe. The final pull-back shows that the whole film happened within about a hand's width of it.
+## What changed from Draft 1
 
-## The rule and the story clock
-- **The rule (a what-if choice):** every 10 seconds you shrink to 1/8 of your height. These are the same sizes as the Short (1.2 m, then 15 cm, coin width, and so on).
-- **The clock:** the story clock in the top-left corner reads PAUSED while we explore each size. It runs for the 10 seconds before each shrink.
-  - This way the film is 9 minutes long while the story is 70 seconds long, and the viewer can see the skip.
-  - The first pause has a caption, "Let's stop the clock and look around." After that, the PAUSED badge is enough.
-- **Shrinks:** every shrink happens inside a still shot, next to a fixed prop that stays the same size on screen.
+### Taken from the editorial review
+- **Goal:** the figure has one goal from start to finish: reach the key. The key is set up at 0:00, stated once at 0:40, and is the target of every later obstacle.
+- **Clock:** a **NEXT SHRINK** countdown replaces the PAUSED story clock. It pauses while we explore, and it runs for 10 s at each risky moment, so seven countdowns add up to 70 s and the shrinks land as deadlines.
+- **Obstacles in sequence:** the seam, the runner, the water bead and the hair are now obstacles on one route to the key. The most time goes to the uncertain outcomes: the climb down the chair, and the hand coming free from the drop.
+- **Ending:** the pull-back now has two reveals: the metal wall becomes the key tooth from the opening, then the shoe shows how short the trip across the floor was. The final line is "You made it to the key. You just can't pick it up." The length claim covers only the floor part of the trip.
+- **Science edits:** the ant is compared by length, the drop shows the dimple before the term is named, adhesion is kept separate, and "mostly", the germs line and the "can't see" claim are cut.
 
-## The size ladder (7 shrinks)
-| # | Story time | Your height | Compared to |
-|---|---|---|---|
-| 0 | 0 s | 1.2 m | a child |
-| 1 | 10 s | 15 cm | a toy |
-| 2 | 20 s | 1.9 cm | a coin's width |
-| 3 | 30 s | 2.4 mm | an ant |
-| 4 | 40 s | 0.3 mm | a dust mite |
-| 5 | 50 s | 37 µm | half a hair's width |
-| 6 | 60 s | 4.6 µm | smaller than one cell of your body |
-| 7 | 70 s | 0.6 µm | about one wave of light |
+### Changed from the review, with the reason
+1. **No slow drift on the ant-sized fall.**
+   - The fall is about 5 mm. Over a drop that short, air barely slows anything, so "air slows you more" would be wrong here.
+   - What really protects small bodies is that they are very light for how strong they are (Haldane).
+   - So the fall is quick and normal, with an unhurt landing, and the line says why.
+2. **The seam moves to the ant chapter.**
+   - The grout gap in the scene is 4 mm wide and 1.2 mm deep. That's a small step for a 1.9 cm figure but a real ditch for a 2.4 mm one, so the fall from the runner now lands in the seam.
+3. **"The shoe is taller than you" moves to the coin chapter.**
+   - The shoe is about 10 cm tall, so it is shorter than the 15 cm figure.
+   - At 1.9 cm the shoe is about 5 times the figure's height: "The shoe is as big as a house."
+4. **The skin flake is a ramp, not a bridge.**
+   - A flake about 30–40 µm across can't span over a 70 µm hair. It lands leaning against the hair, and the figure climbs it.
+5. **"One-eighth" becomes "8 times shorter".**
+   - A 7-year-old may not know "one-eighth". At the first shrink, a pale outline of the old size stays beside the figure for 2 s.
+6. **The pollen stays, but without words.**
+   - Pollen sits in the background of the hair chapter. That's one less claim to source in an already full chapter.
 
-## Chapters, shots and on-screen words
+## How the clock works
+- **Badge:** top-left, chalk-white: "NEXT SHRINK" over a ring and a number from 10 to 1.
+- **Running:** the ring drains, with a soft tick for the last 3 s. At 0 there's a low pulse, a beat of silence and the shrink. The shrink always happens inside a still shot, next to a fixed prop.
+- **Paused:** the ring dims to graphite and shows a pause mark. The figure can still act while it's paused.
+  - The countdown always resumes when the figure starts a risky move, so every deadline is visible.
+  - It's explained once, at 0:20: "The countdown stops while we look around."
+- **The end:** after shrink 7 the badge changes to **"7 shrinks"** and never restarts.
+- **Total:** the countdown runs exactly 70 s across the film: 0:00–0:10, 1:20–1:30, 2:30–2:40, 3:40–3:50, 5:00–5:10, 6:10–6:20 and 7:05–7:15.
 
-Each chapter is about 60–70 s. The copy column lists every line that appears, at its approximate timecode.
+## Where the key lands, and the route
+- **The key:** at 0:01 the keys slip from the hand. The nickel key skids across the tile and comes to rest against the edge of the runner, beside the shoe's toe. Its notched tooth faces the chair.
+- **The key in every chapter:** it appears in the background of every chapter, larger each time, as the goal.
+- **The route from the chair foot to the key** is staged at 12 cm. Most of the distance is covered while the figure is still large, so every walk stays believable for its size:
 
-### 1. Cold open: child-sized (0:00–0:45)
-- **Shots:**
-  - The keys drop from the hand and the camera matches on the key tooth. This is the same opening as the Short.
-  - A wide shot: the figure on the chair, the clock running.
-- **Copy:**
-  - 0:02 "You shrink every 10 seconds."
-  - 0:12 "Each time, you get 8 times smaller."
-  - 0:30 "Let's stop the clock and look around." (The clock shows PAUSED.)
+| Leg | Distance | Figure height |
+|---|---|---|
+| Chair foot → coin | 9 cm | 15 cm |
+| Coin, crumb, onto the runner's edge | 2.5 cm | 1.9 cm |
+| Along the loops, then off the edge into the seam | 5 mm | 2.4 mm |
+| Out of the seam, around the bead | 1.5 mm | 0.3 mm |
+| Over the hair | 0.1 mm | 37 µm |
+| Across the tile to the key's edge | 15 µm | 4.6 µm |
 
-### 2. Toy-sized, 15 cm (0:45–1:50)
-- **Shots:**
-  - Shrink 1 on the chair seat. The chair stays fixed in frame.
-  - The figure looks over the edge.
-  - The chair climb: the support hold on the front rail, a foot planted on the rung, then dropping to the floor.
-- **Copy:**
-  - 0:50 "The floor is a long way down."
-  - 1:20 "Climbing down takes your whole body."
-  - 1:40 "The shoe is taller than you."
+- **The set:** the drop, the hair and the seam are laid out in a line in front of the key, within 2 mm of it. That's what makes the last five chapters possible.
 
-### 3. Coin-sized, 1.9 cm (1:50–2:55)
-- **Shots:**
-  - The coin beat (from the Short), with the coin bracket.
-  - The tile seam becomes a trench. The figure steps across the grout gap.
-  - A bread crumb the size of a boulder.
-- **Copy:**
-  - 1:55 "Now you're as tall as a coin is wide."
-  - 2:20 "A crack in the floor is a ditch."
-  - 2:40 "A crumb is a boulder."
+## How the ending pays off the opening
+- **Reveal 1:** the last shot starts on two tiny hands pressed to a scratched metal wall. The pull-back resolves the scratches into the key's notched tooth, in the same framing and on the same side of the frame as the close-up at 0:02.
+- **Reveal 2:** the camera keeps pulling back past the hair, the drop, the seam, the runner and the coin. Then the shoe enters frame and the chair foot appears. A chalk-white line traces the route, about 12 cm, beside a bracket the length of a grown-up's hand.
+- **Last lines:** "You made it to the key. You just can't pick it up." Then the badge's "7 shrinks" holds.
 
-### 4. Ant-sized, 2.4 mm (2:55–4:05)
-- **Shots:**
-  - The runner's loops tower over the figure.
-  - An ant walks past at the same height.
-  - The figure slips off the edge of the runner, drifts down slowly, lands, stands up and walks on. This is the chapter's science beat.
-- **Copy:**
-  - 3:00 "One thread towers over you."
-  - 3:20 "An ant is as tall as you."
-  - 3:45 "You fall… and land just fine."
-  - 3:55 "Small things fall gently. The air slows them down."
+## Size ladder
+| Shrink | Height (on screen, rounded) | Exact |
+|---|---|---|
+| start | 1.2 m | 1.2 m |
+| 1 | 15 cm | 15 cm |
+| 2 | 1.9 cm | 1.875 cm (shown as a coin's width, 19.05 mm) |
+| 3 | 2.4 mm | 2.34 mm |
+| 4 | 0.3 mm | 0.293 mm |
+| 5 | 37 µm | 36.6 µm |
+| 6 | 4.6 µm | 4.58 µm |
+| 7 | 0.6 µm | 0.572 µm |
 
-### 5. Dust-sized, 0.3 mm (4:05–5:15)
-- **Shots:**
-  - A water bead blocks the path. The figure presses a hand into it and the surface bends and holds the hand, then releases it on a specific frame.
-  - A dust mite in the runner fibres. It's calm, not scary.
-- **Copy:**
-  - 4:10 "One drop blocks your path."
-  - 4:30 "Water holds on like glue."
-  - 4:45 "This pull is called surface tension." (The term appears only after the image has shown the pull.)
-  - 5:00 "Tiny bugs live in rugs. You'd never see them."
+## Shot list
 
-### 6. Hair-sized, 37 µm (5:15–6:20)
-- **Shots:**
-  - A single hair lies across the floor like a fallen log, about twice as tall as the figure.
-  - A flake of skin drifts down like a falling leaf.
-  - A pollen grain lies there like a spiky ball.
-- **Copy:**
-  - 5:20 "One hair is like a fallen tree."
-  - 5:45 "Dust is mostly tiny bits of skin, hair and soil."
-  - 6:05 "A speck of pollen is a giant ball."
+**How to read the columns:**
+- **Countdown:** R = running, with the numbers shown. P = paused, with the number shown.
+- **Height:** the figure's height during the shot.
+- **Fixed reference:** the prop that stays the same size on screen through a shrink, or what the scale is judged against.
+- **Words:** exact on-screen copy, with its in–out time. One thought per card, at most two lines, in the upper third, clear of platform controls.
 
-### 7. Cell-sized, 4.6 µm (6:20–7:20)
-- **Shots:**
-  - The glazed tile surface now looks like rolling hills.
-  - Rod-shaped bacteria sit about as long as the figure.
-  - A pull-out comparison next to the figure: one cell.
-- **Copy:**
-  - 6:25 "You're smaller than one cell of your body."
-  - 6:50 "Germs are about your size now."
-  - 7:05 "Smooth tile looks like hills."
+### Child-sized: 0:00–0:10
+| # | Time | Countdown | Height | Fixed reference | Action | Words |
+|---|---|---|---|---|---|---|
+| 1 | 0:00–0:03 | R 10–8 | 1.2 m | key tooth | The keys slip from the hand. The nickel key skids and stops against the runner's edge by the shoe. Extreme close-up on the notched tooth. Wide view held back. | — |
+| 2 | 0:03–0:10 | R 8–1 → 0 | 1.2 m | chair | Medium shot: the figure on the chair. The head turns to the key, then the shoulders follow. A still hold, then shrink 1 at 0:10 with the chair fixed in frame. | 0:03–0:08 "Every 10 seconds, you shrink." |
 
-### 8. Light-sized, 0.6 µm (7:20–8:00)
-- **Shots:**
-  - Shrink 7. This is the quietest moment of the film, with no score.
-  - Colours soften and edges blur (a stated stylised treatment).
-- **Copy:**
-  - 7:25 "Now you're about as small as a wave of light."
-  - 7:40 "Too small to see clearly, even with light."
-  - 7:52 The clock stops for good: "70 seconds."
+### Toy-sized, 15 cm: 0:10–1:30
+| # | Time | Countdown | Height | Fixed reference | Action | Words |
+|---|---|---|---|---|---|---|
+| 3 | 0:10–0:17 | P 10 | 15 cm | chair seat; outline of the old 1.2 m figure (2 s) | The figure stands on the seat beside its old outline. | 0:11–0:16 "Now you're 8 times shorter." |
+| 4 | 0:17–0:28 | P 10 | 15 cm | — | The badge dims and shows the pause mark. | 0:20–0:26 "The countdown stops while we look around." |
+| 5 | 0:28–0:40 | P 10 | 15 cm | seat edge, floor | The figure walks to the seat edge and looks down. Tilt down to the floor, 45 cm below. | 0:31–0:36 "The floor is a long way down." |
+| 6 | 0:40–0:52 | P 10 | 15 cm | key in the distance | The figure's point of view: the key glints by the shoe. | 0:42–0:47 "Can you get to your key?" |
+| 7 | 0:52–1:20 | P 10 | 15 cm | front rail | The figure kneels, both hands close on the front rail, swings its legs over and hangs. It tests one foot toward the rung, misses, then tries again. | 1:02–1:07 "Climbing down takes your whole body." |
+| 8 | 1:20–1:30 | R 10–1 → 0 | 15 cm → 1.9 cm | chair leg | The foot plants on the rung (17 cm up). The weight shifts, the figure lets go, drops and lands on the tile at 2 s left, then straightens. Hold; shrink 2 at 1:30 next to the fixed chair leg. | — |
 
-### 9. The pull-back (8:00–9:00)
-- **Shots:** one continuous pull-back through every scale: bacteria, tile hills, pollen, hair, drop, dust mite, ant, runner, coin, seam, shoe, chair and keys. A "You" marker shrinks to a dot. This is the film's biggest move, held for the end.
-- **Copy:**
-  - 8:30 "All that happened beside one shoe."
-  - 8:45 "7 shrinks. 70 seconds."
+### Coin-sized, 1.9 cm: 1:30–2:40
+| # | Time | Countdown | Height | Fixed reference | Action | Words |
+|---|---|---|---|---|---|---|
+| 9 | 1:30–1:45 | P 10 | 1.9 cm | coin | The figure walks to the coin and stands beside it. The coin bracket, as in the Short. | 1:33–1:39 "Now you're as tall as a coin is wide." |
+| 10 | 1:45–2:00 | P 10 | 1.9 cm | shoe | A low wide shot: the shoe towers ahead, with the key at its toe. | 1:48–1:53 "The shoe is as big as a house." |
+| 11 | 2:00–2:30 | P 10 | 1.9 cm | crumb | A crumb (about 1 cm) blocks the way. The figure puts a hand on it, pushes, and it doesn't move, so the figure walks round it to the runner's edge. | 2:05–2:10 "A crumb is a boulder." |
+| 12 | 2:30–2:40 | R 10–1 → 0 | 1.9 cm → 2.4 mm | runner binding | The figure climbs the 5 mm edge of the runner: hands on top, one knee up, then stands. Shrink 3 at 2:40, standing among the loops; the binding stays fixed. | — |
 
-### 10. End card (9:00–9:10)
-- What's real and what's pretend: the sizes are real; the shrinking rule, the clock and the figure are what-if choices.
-- Credits and sources.
+### Ant-sized, 2.4 mm: 2:40–3:50
+| # | Time | Countdown | Height | Fixed reference | Action | Words |
+|---|---|---|---|---|---|---|
+| 13 | 2:40–3:00 | P 10 | 2.4 mm | a loop | The yarn loops tower overhead. The figure looks up, and one magenta thread crosses above. | 2:44–2:49 "One thread towers over you." |
+| 14 | 3:00–3:25 | P 10 | 2.4 mm | ant | Side view: an ant walks the seam beside the runner. It stops, its antennae touch the air, and it moves on. The figure holds still. | 3:05–3:11 "This ant is about as long as you are tall." |
+| 15 | 3:25–3:40 | P 10 | 2.4 mm | key, now a metal cliff | The figure walks to the runner's edge. Below is the seam, with the key beyond it. | — |
+| 16 | 3:40–3:50 | R 10–1 → 0 | 2.4 mm → 0.3 mm | grout ditch walls | A foot slips on the edge and the figure falls 5 mm (twice its height) into the seam: a quick, normal fall. It lands, sits up, stands and climbs the far wall, standing on the tile at 2 s left. Shrink 4 at 3:50 on the tile edge, with the seam lip fixed. | 3:43–3:47 "You fall… and you're fine." |
+
+### Dust-sized, 0.3 mm: 3:50–5:10
+| # | Time | Countdown | Height | Fixed reference | Action | Words |
+|---|---|---|---|---|---|---|
+| 17 | 3:50–4:05 | P 10 | 0.3 mm | — | The figure looks back at the seam it just climbed. | 3:53–3:59 "Small things are light, so falls hurt less." |
+| 18 | 4:05–4:20 | P 10 | 0.3 mm | water bead | A bead of water (about 1.5 mm) stands like a glass wall between the figure and the key. | 4:08–4:13 "One drop blocks your path." |
+| 19 | 4:20–4:40 | P 10 | 0.3 mm | bead surface | The figure presses one hand in, and the surface dimples like a trampoline without breaking. | 4:23–4:28 "The water's skin bends under your hand." · 4:32–4:37 "That's surface tension." |
+| 20 | 4:40–5:00 | P 10 | 0.3 mm | dust mite | The figure pulls back, but the hand is stuck: water clings to it. In the background a dust mite moves slowly between the runner fibres; it's calm. | 4:44–4:49 "Now the water sticks to you, too." |
+| 21 | 5:00–5:10 | R 10–1 → 0 | 0.3 mm → 37 µm | bead | The figure plants a foot, leans back and twists. The hand comes free at 1 s left; the water snaps back and the figure stumbles clear. Shrink 5 at 5:10, with the bead edge fixed. | — |
+
+### Hair-sized, 37 µm: 5:10–6:20
+| # | Time | Countdown | Height | Fixed reference | Action | Words |
+|---|---|---|---|---|---|---|
+| 22 | 5:10–5:30 | P 10 | 37 µm | hair | A single hair (about 70 µm, about twice the figure's height) lies across the path like a log. A pollen grain sits in the background, with no words. | 5:14–5:19 "One hair is like a fallen tree." |
+| 23 | 5:30–5:50 | P 10 | 37 µm | flake's shadow | The figure tries to climb the hair and slides back. A shadow passes over: a skin flake drifting down like a leaf blocks the light. | 5:36–5:41 "A flake of skin drifts down." |
+| 24 | 5:50–6:10 | P 10 | 37 µm | flake | The flake settles leaning against the hair. The figure tests it with one foot, then puts weight on it. | 5:56–6:00 "It makes a ramp." |
+| 25 | 6:10–6:20 | R 10–1 → 0 | 37 µm → 4.6 µm | hair | The figure climbs the ramp, rides over the top of the hair and slides down the far side, landing at 1 s left. Shrink 6 at 6:20, with the hair fixed. | — |
+
+### Cell-sized, 4.6 µm: 6:20–7:15
+| # | Time | Countdown | Height | Fixed reference | Action | Words |
+|---|---|---|---|---|---|---|
+| 26 | 6:20–6:35 | P 10 | 4.6 µm | tile surface | The glazed tile rolls away like low hills, with the key's edge rising ahead. | 6:23–6:28 "Smooth tile looks like hills." |
+| 27 | 6:35–6:50 | P 10 | 4.6 µm | red-blood-cell inset | A chalk-white inset: a red blood cell (about 7.5 µm) beside the figure's outline. | 6:38–6:44 "One blood cell is wider than you are tall." |
+| 28 | 6:50–7:05 | P 10 | 4.6 µm | bacterium | A rod-shaped bacterium (E. coli, about 2 µm) lies on the tile. The figure steps around it. | 6:53–6:59 "This germ is about half as tall as you." |
+| 29 | 7:05–7:15 | R 10–1 → 0 | 4.6 µm → 0.6 µm | key wall | The figure walks the last 15 µm and presses both hands to the key's metal edge at 1 s left. Shrink 7 at 7:15, with the wall fixed. | — |
+
+### About as tall as a wave of light, 0.6 µm: 7:15–7:50 (silent)
+| # | Time | Countdown | Height | Fixed reference | Action | Words |
+|---|---|---|---|---|---|---|
+| 30 | 7:15–7:50 | "7 shrinks" from 7:40 | 0.6 µm | metal scratches | Silence, no score. Colours soften and edges blur (a stated stylised treatment; see the end card). The scratches in the metal are valleys. | 7:19–7:26 "Now you're about as tall as one wave of light." |
+
+### The pull-back: 7:50–9:00
+| # | Time | Countdown | Height | Fixed reference | Action | Words |
+|---|---|---|---|---|---|---|
+| 31 | 7:50–8:15 | "7 shrinks" | 0.6 µm | key tooth | A slow pull-back: the hands on the wall, then the scratches, then the notched key tooth, matched to shot 1's framing and side of frame. A "You" marker tracks the figure. | — |
+| 32 | 8:15–8:35 | "7 shrinks" | 0.6 µm | key | The pull-back continues past the hair, the drop, the seam, the runner and the coin, while the "You" marker shrinks to a dot. | 8:20–8:27 "You made it to the key." |
+| 33 | 8:35–9:00 | "7 shrinks" | 0.6 µm | shoe, chair foot | The shoe enters frame, then the chair foot. A chalk line traces the 12 cm route next to a bracket the length of a grown-up's hand. Hold long enough to find the key. | 8:38–8:45 "You just can't pick it up." · 8:48–8:56 "Your whole trip across the floor: shorter than a grown-up's hand." |
+
+### End card: 9:00–9:10
+| # | Time | Words |
+|---|---|---|
+| 34 | 9:00–9:10 | "Real: the sizes of the coin, ant, drop, hair, cells, germs and light. Pretend: the shrinking, the countdown, the figure and the soft blur at the end." Credits and sources. |
 
 ## Sound
-- Restrained original score, with intimate practical sounds: the keys, cloth, a fibre brushing, the water's surface.
-- Each shrink gets a soft, low pulse and a beat of silence.
-- Chapter 8 is silent.
+- Restrained original score with intimate practical sounds: keys on tile, cloth, a fibre brushing, the water's surface, the ant's footsteps barely audible.
+- Every shrink gets a low pulse and a beat of silence, and the countdown ticks for its last 3 s.
+- Shrink 7 and chapter 8 are fully silent; the silence overrides the shrink pulse. The score returns softly in the pull-back.
 
 ## Claims to source (all OPEN until a person opens the source)
-| Claim | Where to check |
-|---|---|
-| Ants about 2–3 mm long (common house ants) | an entomology reference, e.g. a university extension page |
-| Small things fall slowly and survive falls | J.B.S. Haldane, "On Being the Right Size" (1926), plus a physics source on terminal velocity |
-| Surface tension holds small objects | a physics or chemistry textbook source |
-| House dust mites about 0.2–0.3 mm and live in carpets and bedding | a public-health or allergy reference |
-| Human hair about 50–100 µm wide | a dermatology or measurement reference |
-| Household dust contains skin, hair, fibres, soil and pollen | a published indoor-dust study |
-| Pollen grains about 10–100 µm | a botany or allergy reference |
-| Many body cells about 10 µm; a red blood cell about 7–8 µm | a cell biology reference |
-| Common bacteria about 1–3 µm long | a microbiology reference |
-| Visible light wavelengths 0.4–0.7 µm; objects near that size can't be seen sharply with light | an optics reference (the diffraction limit) |
+| Claim on screen | Lead | Status |
+|---|---|---|
+| Ant about 2.4 mm long (choose the species: odorous house ant, about 2.4–3.3 mm) | Penn State Extension, extension.psu.edu/odorous-house-ant (lead from the owner's brief) | OPEN |
+| Small things are light for their strength, so falls hurt less | J.B.S. Haldane, "On Being the Right Size" (1926); NASA Glenn's beginner's guide on falling objects with air resistance (from the owner's brief) | OPEN |
+| The water's surface bends, and that's surface tension; water sticks to things (adhesion) | USGS Water Science School, "Surface tension and water" (from the owner's brief) | OPEN |
+| Dust mite about 0.2–0.3 mm, lives in rugs and bedding (choose the species) | an allergy or public-health source, still to find | OPEN |
+| A hair about 70 µm wide (choose the strand) | a hair-measurement reference, still to find (working range 50–100 µm) | OPEN |
+| A skin flake about 30–40 µm across | a dermatology reference, still to find | OPEN |
+| A red blood cell about 7.5 µm across | a cell biology reference, still to find | OPEN |
+| E. coli about 2 µm long | a microbiology reference, still to find | OPEN |
+| Glazed tile is bumpy at a few µm | a surface-roughness measurement for glazed ceramic, still to find; if none supports it, cut the line | OPEN |
+| Visible light waves are about 0.4–0.7 µm | an optics reference; MicroscopyU's resolution page (from the owner's brief) | OPEN |
+| A grown-up's hand is longer than 12 cm | an anthropometric reference, still to find | OPEN |
 
-The final copy will be adjusted to match the sources: "about" for rounded numbers, and anything the sources don't support will be cut.
+- Any line its source doesn't support gets cut or reworded.
+- The light chapter makes no claim about what can or can't be seen.
 
-## Production notes
-- **New assets:** an ant, a dust mite, a crumb, a hair, a skin flake, pollen, bacteria, the tile micro-surface, and a water bead with surface bending.
-- **Reused from the Short:** the chair climb, the coin beat and the shoe reveal.
-- **ChatGPT plates:** kept to 1–2 hero shots at most, for example the water drop. The look won't depend on them.
-- **Render:** about 16,000 frames at 1440p on one rented RTX 4090. Estimated $25–35 (cap $35, approved). A sample render goes to the owner before the full run.
+## Production
+- **New assets:** the ant, dust mite, crumb, hair, skin flake, pollen, E. coli, the tile micro-surface, the scratched key surface, and a water bead that dents and holds onto the hand.
+- **Reused from the Short:** the chair climb (extended), the coin beat and the shoe.
+- **ChatGPT plates:** 1–2 hero shots at most, for example the water drop. The look won't depend on them.
+- **Before the full render:**
+  1. A muted rough cut (grey-shaded, three.js) to confirm the 9:10 length.
+  2. A GPU sample of shot 21 (the hand coming free) and part of shots 31–32 (the pull-back).
+  3. The real seconds per frame and the live rental rate, priced against the $35 cap, sent to the owner before the full run.
 
-## To approve
-1. The rule: 8× smaller every 10 s, with the clock paused while we explore.
-2. The 8 sizes and the order of the chapters.
-3. The on-screen copy (it will be tightened after sourcing).
-4. The 9:10 length.
+## Decisions for the owner
+1. **Clock:** a NEXT SHRINK countdown that pauses while exploring and runs at each risky move (recommended), or the alternative where all action freezes during pauses and only the camera explores. The alternative keeps a strict 70 s of story time but leaves 8 minutes with no character action.
+2. **Goal:** the key. Approve the ending lines "You made it to the key. You just can't pick it up."
+3. **My six changes to the review:** the fall, the seam, the shoe line, the ramp, the wording "8 times shorter", and pollen without words.
+4. **Length:** 9:10 is the target until the muted rough cut confirms it.
