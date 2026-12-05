@@ -1,6 +1,14 @@
 # Possibility Lab long film: What If You Got Smaller Every 10 Seconds?
 
-**Draft 2 for the owner's review (5 Dec 2026).** Nothing is built yet. Draft 1 is in git history.
+**Draft 2, approved by the owner on 5 Dec 2026** ("If you think that fits our video better go for it"), with the build changes below. Draft 1 is in git history.
+
+## Build changes (made while blocking the rough cut)
+Laying the set out at real scale showed that every walk after a shrink has to stay within about 30 body heights. That forced three staging changes; none of them changes the story.
+1. **Climb the crumb, not the runner.** At 2.4 mm the figure would have been stranded on top of the runner's loops. Instead, at coin size it climbs the crumb (half its height) to see the key, and shrink 3 happens on top of the crumb. Shot 13's line becomes "The crumb is a mountain now."
+2. **The ant comes for the crumb.** In shot 14 the ant climbs the crumb, side by side with the figure. In shots 15–16 the figure walks to the crumb's edge over the seam and falls about 5 mm into it.
+3. **The drop sits beside the runner's edge.** The figure squeezes between the drop and the runner, presses a hand into the water and gets stuck. That's why the drop "blocks your path", and the figure ends up past it when the hand comes free.
+4. **The fall plays at true speed.** A 5 mm fall takes 0.04 s (about one frame). The rough cut plays it that way; we'll decide after watching whether it reads.
+5. **The route is about 15 cm**, not 12 cm, and the walking from the chair to the coin happens at coin size. "Shorter than a grown-up's hand" stays OPEN until the hand length is sourced.
 
 ## Format
 - 16:9, 9:10 (16,500 frames at 30 fps).
@@ -49,9 +57,9 @@
 
 | Leg | Distance | Figure height |
 |---|---|---|
-| Chair foot → coin | 9 cm | 15 cm |
-| Coin, crumb, onto the runner's edge | 2.5 cm | 1.9 cm |
-| Along the loops, then off the edge into the seam | 5 mm | 2.4 mm |
+| Chair landing → coin | 9.5 cm | 1.9 cm |
+| Coin → crumb, then up the crumb | 3 cm | 1.9 cm |
+| Over the crumb to its edge, then the fall into the seam | 5 mm | 2.4 mm |
 | Out of the seam, around the bead | 1.5 mm | 0.3 mm |
 | Over the hair | 0.1 mm | 37 µm |
 | Across the tile to the key's edge | 15 µm | 4.6 µm |
@@ -105,22 +113,22 @@
 | 9 | 1:30–1:45 | P 10 | 1.9 cm | coin | The figure walks to the coin and stands beside it. The coin bracket, as in the Short. | 1:33–1:39 "Now you're as tall as a coin is wide." |
 | 10 | 1:45–2:00 | P 10 | 1.9 cm | shoe | A low wide shot: the shoe towers ahead, with the key at its toe. | 1:48–1:53 "The shoe is as big as a house." |
 | 11 | 2:00–2:30 | P 10 | 1.9 cm | crumb | A crumb (about 1 cm) blocks the way. The figure puts a hand on it, pushes, and it doesn't move, so the figure walks round it to the runner's edge. | 2:05–2:10 "A crumb is a boulder." |
-| 12 | 2:30–2:40 | R 10–1 → 0 | 1.9 cm → 2.4 mm | runner binding | The figure climbs the 5 mm edge of the runner: hands on top, one knee up, then stands. Shrink 3 at 2:40, standing among the loops; the binding stays fixed. | — |
+| 12 | 2:30–2:40 | R 10–1 → 0 | 1.9 cm → 2.4 mm | crumb | The figure climbs the crumb (about 1 cm, half its height): hands on, one knee up, then stands on top. Shrink 3 at 2:40 on the crumb, which stays fixed. | — |
 
 ### Ant-sized, 2.4 mm: 2:40–3:50
 | # | Time | Countdown | Height | Fixed reference | Action | Words |
 |---|---|---|---|---|---|---|
-| 13 | 2:40–3:00 | P 10 | 2.4 mm | a loop | The yarn loops tower overhead. The figure looks up, and one magenta thread crosses above. | 2:44–2:49 "One thread towers over you." |
-| 14 | 3:00–3:25 | P 10 | 2.4 mm | ant | Side view: an ant walks the seam beside the runner. It stops, its antennae touch the air, and it moves on. The figure holds still. | 3:05–3:11 "This ant is about as long as you are tall." |
-| 15 | 3:25–3:40 | P 10 | 2.4 mm | key, now a metal cliff | The figure walks to the runner's edge. Below is the seam, with the key beyond it. | — |
-| 16 | 3:40–3:50 | R 10–1 → 0 | 2.4 mm → 0.3 mm | grout ditch walls | A foot slips on the edge and the figure falls 5 mm (twice its height) into the seam: a quick, normal fall. It lands, sits up, stands and climbs the far wall, standing on the tile at 2 s left. Shrink 4 at 3:50 on the tile edge, with the seam lip fixed. | 3:43–3:47 "You fall… and you're fine." |
+| 13 | 2:40–3:00 | P 10 | 2.4 mm | crumb surface | The crumb's crust is a landscape of pits and ridges. The figure looks out at the runner's loops and the key beyond. | 2:44–2:49 "The crumb is a mountain now." |
+| 14 | 3:00–3:25 | P 10 | 2.4 mm | ant | Side view: an ant crosses the tile and climbs the crumb toward the figure. It stops, its antennae touch the air, and it moves on. The figure holds still. | 3:05–3:11 "This ant is about as long as you are tall." |
+| 15 | 3:25–3:40 | P 10 | 2.4 mm | key, now a metal cliff | The figure walks over the crumb to its east edge. Below is the seam, with the key beyond it. | — |
+| 16 | 3:40–3:50 | R 10–1 → 0 | 2.4 mm → 0.3 mm | grout ditch walls | A foot slips on the crumb's edge and the figure falls about 5 mm (twice its height) into the seam, at true speed (0.04 s). It lands, sits up, stands and climbs the far wall, standing on the tile at 2 s left. Shrink 4 at 3:50 on the tile edge, with the seam lip fixed. | 3:43–3:47 "You fall… and you're fine." |
 
 ### Dust-sized, 0.3 mm: 3:50–5:10
 | # | Time | Countdown | Height | Fixed reference | Action | Words |
 |---|---|---|---|---|---|---|
 | 17 | 3:50–4:05 | P 10 | 0.3 mm | — | The figure looks back at the seam it just climbed. | 3:53–3:59 "Small things are light, so falls hurt less." |
 | 18 | 4:05–4:20 | P 10 | 0.3 mm | water bead | A bead of water (about 1.5 mm) stands like a glass wall between the figure and the key. | 4:08–4:13 "One drop blocks your path." |
-| 19 | 4:20–4:40 | P 10 | 0.3 mm | bead surface | The figure presses one hand in, and the surface dimples like a trampoline without breaking. | 4:23–4:28 "The water's skin bends under your hand." · 4:32–4:37 "That's surface tension." |
+| 19 | 4:20–4:40 | P 10 | 0.3 mm | bead surface | The only way past is a gap between the drop and the runner's edge. Squeezing through, the figure presses one hand into the drop, and the surface dimples like a trampoline without breaking. | 4:23–4:28 "The water's skin bends under your hand." · 4:32–4:37 "That's surface tension." |
 | 20 | 4:40–5:00 | P 10 | 0.3 mm | dust mite | The figure pulls back, but the hand is stuck: water clings to it. In the background a dust mite moves slowly between the runner fibres; it's calm. | 4:44–4:49 "Now the water sticks to you, too." |
 | 21 | 5:00–5:10 | R 10–1 → 0 | 0.3 mm → 37 µm | bead | The figure plants a foot, leans back and twists. The hand comes free at 1 s left; the water snaps back and the figure stumbles clear. Shrink 5 at 5:10, with the bead edge fixed. | — |
 
@@ -189,7 +197,7 @@
   2. A GPU sample of shot 21 (the hand coming free) and part of shots 31–32 (the pull-back).
   3. The real seconds per frame and the live rental rate, priced against the $35 cap, sent to the owner before the full run.
 
-## Decisions for the owner
+## Decisions for the owner (all approved 5 Dec 2026; the build changes above are new)
 1. **Clock:** a NEXT SHRINK countdown that pauses while exploring and runs at each risky move (recommended), or the alternative where all action freezes during pauses and only the camera explores. The alternative keeps a strict 70 s of story time but leaves 8 minutes with no character action.
 2. **Goal:** the key. Approve the ending lines "You made it to the key. You just can't pick it up."
 3. **My six changes to the review:** the fall, the seam, the shoe line, the ramp, the wording "8 times shorter", and pollen without words.
