@@ -11,10 +11,13 @@ w = lambda b: 2 if 76 <= b <= 98 or 52 <= b <= 66 else 1
 items = [[b] for b in sorted(set(range(2, 107)), key=lambda b: -w(b))] + [[107, 108, 109]]
 have = lambda b: os.path.exists(f"{SEG}/B{b:03d}.mp4")
 lock = threading.Lock(); claimed = set()
-def pop():
+def pop(n=1):   # up to n queue items as one job, so a pod keeps working through its whole share even if this driver dies
+    out = []
     with lock:
         for it in items:
-            if tuple(it) not in claimed and not all(have(b) for b in it): claimed.add(tuple(it)); return it
+            if len(out) >= n: break
+            if tuple(it) not in claimed and not all(have(b) for b in it): claimed.add(tuple(it)); out.append(it)
+    return out
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 def req(p, path, data=None, t=60):
     r = urllib.request.Request(f"https://{p['id']}-8000.proxy.runpod.net{path}", data=data, headers={"X-Token": p["tok"], "User-Agent": "curl/8.5.0"})
@@ -53,19 +56,19 @@ def run(p):
             try: req(p, "/upload", open(TGZ, "rb").read(), t=600); break
             except Exception as e: log(p["id"], "upload err", e); time.sleep(10)
         p["uploaded"] = True; log(p["id"], "uploaded")
-    while (it := pop()):
-        log(p["id"], "block", it)
+    while (its := pop(p.get("batch", 1))):
+        it = [b for x in its for b in x]; log(p["id"], "blocks", it)
         try: req(p, "/run", json.dumps({"job": it, "env": ENV}).encode())
-        except Exception as e: log(p["id"], "run err", e); claimed.discard(tuple(it)); time.sleep(30); continue
+        except Exception as e: log(p["id"], "run err", e); [claimed.discard(tuple(x)) for x in its]; time.sleep(30); continue
         time.sleep(20)
         while True:
             s = st(p)
             if s and s["render"] != "running": break
-            if s and slow(s): log(p["id"], "too slow / no GPU, dropping it:", s["render_log"][-200:].replace("\n", " ")); claimed.discard(tuple(it)); terminate(p); return
+            if s and slow(s): log(p["id"], "too slow / no GPU, dropping it:", s["render_log"][-200:].replace("\n", " ")); [claimed.discard(tuple(x)) for x in its]; terminate(p); return
             fetch(p); time.sleep(30)
         fetch(p)
         miss = [b for b in it if not have(b)]
-        if miss: log(p["id"], "missing after run", miss, (s or {}).get("render_log", "")[-300:]); claimed.discard(tuple(it)); time.sleep(10)
+        if miss: log(p["id"], "missing after run", miss, (s or {}).get("render_log", "")[-300:]); [claimed.discard(tuple(x)) for x in its if any(b in miss for b in x)]; time.sleep(10)
     terminate(p)
 for p in PODS:   # after a restart: a pod already busy keeps its block; claim it so nobody renders it twice
     s = st(p); fr = re.findall(r"frame (\d+) ", (s or {}).get("render_log", "")) if s and s["render"] == "running" else []
