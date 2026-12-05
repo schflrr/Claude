@@ -23,6 +23,7 @@ create table if not exists lifters (
   email_ok         boolean not null default true,        -- reminders and join notices
   feed_token_hash  text unique,                          -- sha256 of the private calendar-feed token; the token itself is never stored
   banned_at        timestamptz,                          -- set by a moderator: can still read the board, can't post or join
+  role             text not null default 'member' check (role in ('member', 'moderator')),  -- set by hand: update lifters set role = 'moderator' where email = '...'
   created_at       timestamptz not null default now()
 );
 
@@ -40,6 +41,8 @@ create table if not exists lift_sessions (
   partners_wanted  int  not null check (partners_wanted between 1 and 4),
   note             text not null default '' check (length(note) <= 160),
   open_to          text not null default 'everyone' check (open_to in ('everyone', 'women', 'men')),
+  lat              double precision check (lat between -90 and 90),     -- the gym's pin (a public place), optional
+  lng              double precision check (lng between -180 and 180),
   status           text not null default 'open' check (status in ('open', 'cancelled')),
   cancelled_at     timestamptz,
   hidden_at        timestamptz,                          -- taken off the board by reports or a moderator
@@ -73,11 +76,24 @@ create table if not exists lift_connections (
 create unique index if not exists lift_connections_pair on lift_connections (least(requester_id, addressee_id), greatest(requester_id, addressee_id));
 create index if not exists lift_connections_addressee on lift_connections (addressee_id, status);
 
+-- ── messages between accepted connections ──
+create table if not exists lift_messages (
+  id            uuid primary key default gen_random_uuid(),
+  sender_id     uuid not null references lifters (id) on delete cascade,
+  recipient_id  uuid not null references lifters (id) on delete cascade,
+  body          text not null check (length(body) between 1 and 500),
+  read_at       timestamptz,
+  created_at    timestamptz not null default now(),
+  check (sender_id <> recipient_id)
+);
+create index if not exists lift_messages_pair on lift_messages (least(sender_id, recipient_id), greatest(sender_id, recipient_id), created_at desc);
+create index if not exists lift_messages_unread on lift_messages (recipient_id) where read_at is null;
+
 -- ── reports (Bite Club shape) ──
 create table if not exists lift_reports (
   id            uuid primary key default gen_random_uuid(),
   reporter_id   uuid not null references lifters (id) on delete cascade,
-  subject_type  text not null check (subject_type in ('session', 'lifter')),
+  subject_type  text not null check (subject_type in ('session', 'lifter', 'message')),
   subject_id    uuid not null,
   reason        text not null check (length(reason) between 1 and 80),
   details       text not null default '' check (length(details) <= 280),
@@ -110,6 +126,7 @@ alter table lift_sessions  enable row level security;
 alter table lift_partners  enable row level security;
 alter table lift_reports   enable row level security;
 alter table lift_connections enable row level security;
+alter table lift_messages  enable row level security;
 alter table sent_messages  enable row level security;
 alter table request_log    enable row level security;
 drop policy if exists "own profile" on lifters;

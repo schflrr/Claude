@@ -38,25 +38,24 @@
       <p class="eyebrow">Lifting-partner club</p>
       <h1 class="hero-title">Lift with someone<br>at your level.</h1>
       <p class="lede">Post when and where you're training. People at a similar level tap Spot me and join you.</p>
-      <figure style="margin:0">
-        <svg class="barbell" id="barbell" viewBox="0 0 760 150" role="group" aria-label="Open sessions by level"></svg>
-        <figcaption class="barbell-caption" id="barbellCaption">Plates show open sessions at each level. Tap one to filter.</figcaption>
-      </figure>
       <div class="row">
         <button type="button" class="btn btn-brand" id="postBtn">+ Post a session</button>
         <button type="button" class="btn btn-secondary" id="levelBtn">Add my stats</button>
       </div>
-      <p class="safety" role="note"><b>Safety</b><span>Use a spotter on heavy lifts, agree on a meeting spot inside the gym first, and leave any session that doesn't feel right.</span></p>
+      <figure class="barbell-fig">
+        <figcaption class="barbell-label" id="barbellCaption">Open sessions by level</figcaption>
+        <svg class="barbell" id="barbell" viewBox="0 0 760 150" role="group" aria-label="Open sessions by level. Tap a plate to filter."></svg>
+      </figure>
     </div>
 
     <div class="controls">
-      <div class="gutter container">
-        <div class="chip-row" id="chips" role="toolbar" aria-label="Filter by level"></div>
+      <div class="gutter container toolbar">
         <label class="search">
           <span class="sr-only">Search gym, focus or name</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input class="field" id="search" type="search" placeholder="Search gym, focus or name" autocomplete="off" maxlength="60">
         </label>
+        <div class="chip-scroll"><div class="chip-row" id="chips" role="toolbar" aria-label="Filter sessions"></div></div>
       </div>
     </div>
 
@@ -65,6 +64,7 @@
         <h2 class="h3" id="boardCount" aria-live="polite">Sessions</h2>
         <span class="small muted">Soonest first</span>
       </div>
+      <p class="safety-line" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Use a spotter on heavy lifts and agree on a meeting spot inside the gym first.</span></p>
       <ul class="cards" id="cards"></ul>
     </div>
   </section>
@@ -289,6 +289,15 @@
     </div>
   </form>
 </dialog>
+
+<!-- phone navigation: a bottom tab bar, like most fitness apps -->
+<nav class="bottom-nav" aria-label="Views">
+  <a href="#board" data-view="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Board</a>
+  <a href="#mine" data-view="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Sessions</a>
+  <button type="button" class="bottom-post" data-bottom-post aria-label="Post a session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <a href="#people" data-view="people"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/></svg>People<span class="tab-count" data-req-count hidden></span></a>
+  <button type="button" data-bottom-me><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6.5 8-6.5s7.2 2.5 8 6.5"/></svg><span data-me-label>You</span></button>
+</nav>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

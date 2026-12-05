@@ -69,9 +69,7 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
       ${left}${right}`;
     svg.classList.toggle("has-pick", LEVELS.some((l) => l.id === state.filter));
     const total = state.sessions.length;
-    $("#barbellCaption").textContent = total
-      ? "Each plate shows how many sessions at that level still have room. Tap a plate to filter."
-      : "No open sessions yet. Post the first one.";
+    $("#barbellCaption").textContent = total ? "Open sessions by level · tap a plate" : "No open sessions yet · post the first one";
   }
   $("#barbell").addEventListener("click", (e) => { const g = e.target.closest(".plate"); if (g) setFilter(state.filter === g.dataset.level ? "all" : g.dataset.level); });
   $("#barbell").addEventListener("keydown", (e) => { const g = e.target.closest(".plate"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); g.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
@@ -84,6 +82,7 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
       `<button type="button" class="chip" data-f="all" aria-pressed="${state.filter === "all"}">All levels <span class="count">${state.sessions.length}</span></button>`,
       `<button type="button" class="chip" data-f="near" aria-pressed="${state.filter === "near"}" title="${myLevel ? "Your level and one either side" : "Set your level first"}">Near my level${myLevel ? ` <span class="dot ${myLevel}" aria-hidden="true"></span>` : ""}</button>`,
       ...LEVELS.map((l) => `<button type="button" class="chip" data-f="${l.id}" aria-pressed="${state.filter === l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name} <span class="count">${counts[l.id]}</span></button>`),
+      `<span class="chip-sep" aria-hidden="true"></span>`,
       ...OPEN_TO.filter((o) => o.sex).map((o) => `<button type="button" class="chip" data-f="${o.id}" aria-pressed="${state.filter === o.id}">${o.name}</button>`),
     ];
     $("#chips").innerHTML = chips.join("");
@@ -385,6 +384,8 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
   }
   $("#levelBtn").addEventListener("click", openProfile);
   $("#acctBtn").addEventListener("click", () => (signedIn() ? openProfile() : openSignin()));
+  $("[data-bottom-me]").addEventListener("click", () => (signedIn() ? openProfile() : openSignin()));
+  $("[data-bottom-post]").addEventListener("click", () => openPost());
   $("#profileForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     if ($("#st-mile").value.trim() && !parseMile($("#st-mile").value)) { $("#profileError").textContent = "Write your mile time like 8:30."; return; }
@@ -453,10 +454,10 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
   async function drawPeople() {
     const ins = signedIn();
     $("#peopleSignedOut").hidden = ins; $("#peopleSignedIn").hidden = !ins;
-    if (!ins) { $("#reqCount").hidden = true; return; }
+    if (!ins) { document.querySelectorAll("#reqCount, [data-req-count]").forEach((el) => { el.hidden = true; }); return; }
     let c;
     try { c = await api.connections(); } catch (_e) { return; }
-    $("#reqCount").textContent = c.incoming.length; $("#reqCount").hidden = !c.incoming.length;
+    document.querySelectorAll("#reqCount, [data-req-count]").forEach((el) => { el.textContent = c.incoming.length; el.hidden = !c.incoming.length; });
     const person = (m, extra = "") => {
       const l = m.level && levelById(m.level);
       return `<li class="card person" data-member-card="${esc(m.id)}"><div class="person-top"><span class="avatar">${esc(initials(m.name))}</span><div><p class="s-focus">${esc(m.name)}</p>${l ? `<span class="badge ${l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name}</span>` : ""}</div></div>${extra}<div class="row"><button type="button" class="btn btn-secondary btn-sm" data-member="${esc(m.id)}">${m.connection === "incoming" ? "Answer" : "View"}</button></div></li>`;
@@ -536,7 +537,7 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
   function route() {
     const v = location.hash === "#mine" ? "mine" : location.hash === "#people" ? "people" : "board";
     document.querySelectorAll("[data-view-panel]").forEach((p) => { p.hidden = p.dataset.viewPanel !== v; });
-    document.querySelectorAll(".tabs [data-view]").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    document.querySelectorAll(".tabs [data-view], .bottom-nav [data-view]").forEach((a) => { if (a.dataset.view === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     if (v === "mine") drawMine();
     if (v === "people") drawPeople();
   }
@@ -546,6 +547,7 @@ import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js
   function drawAll() {
     const name = state.me && state.me.name;
     $("#acctBtn").textContent = signedIn() ? (name || "My profile") : "Sign in";
+    $("[data-me-label]").textContent = signedIn() ? "You" : "Sign in";
     $("#levelBtn").textContent = state.me && state.me.level ? `My stats · ${levelById(state.me.level).name}` : "Add my stats";
     drawBarbell(); drawChips(); drawCards(); drawMine(); drawPeople();
   }

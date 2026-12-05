@@ -223,3 +223,53 @@ button.avatar { cursor: pointer; padding: 0; }
 .person-top { display: flex; align-items: center; gap: 12px; }
 .person-top .avatar { width: 40px; height: 40px; font-size: 13px; }
 .person .quote { font-size: 14px; padding: 10px 12px; border-radius: var(--radius-field); background: hsl(var(--muted) / .6); }
+
+/* ── seamless hero + toolbar ── */
+.hero { padding-block: 40px 20px; gap: 16px; }
+.barbell-fig { margin: 12px 0 0; display: grid; gap: 6px; }
+.barbell-label { font: 500 10.5px/1.6 var(--font-mono); letter-spacing: .18em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+.barbell { max-width: 640px; margin-top: 0; }
+
+.controls { margin-top: 8px; padding-block: 10px; border-top: 1px solid hsl(var(--border)); }
+.toolbar { display: grid; gap: 10px; align-items: center; }
+.toolbar .search { margin-top: 0; }
+.toolbar .search .field { height: 44px; border-radius: var(--radius-pill); background: hsl(var(--card)); border-color: hsl(var(--border)); }
+.chip-scroll { position: relative; min-width: 0; }
+/* a soft fade where the row scrolls off, instead of a hard cut */
+.chip-scroll::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 32px; pointer-events: none; background: linear-gradient(to right, transparent, hsl(var(--background))); }
+.chip-row { padding-right: 32px; }
+.chip-row .chip { padding: 0 14px; font-size: 14px; background: hsl(var(--card)); }
+.chip-row .chip[aria-pressed="true"] { background: hsl(var(--primary)); }
+.chip-sep { flex: none; width: 1px; align-self: center; height: 22px; background: hsl(var(--border)); margin-inline: 2px; }
+@media (min-width: 900px) {
+  .toolbar { grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); }
+}
+
+.board { padding-top: 18px; }
+.board-head { margin-bottom: 6px; }
+.safety-line { display: flex; gap: 8px; align-items: center; margin: 0 0 16px; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.safety-line svg { width: 16px; height: 16px; flex: none; color: hsl(var(--warn)); }
+
+/* ── bottom tab bar on phones ── */
+.bottom-nav { display: none; }
+@media (max-width: 720px) {
+  .site-header nav.tabs, .site-header .acct-btn { display: none; }
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .bottom-nav {
+    position: fixed; inset: auto 0 0; z-index: 35; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center;
+    padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px));
+    background: hsl(var(--background) / .9); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: 1px solid hsl(var(--border));
+  }
+  .bottom-nav > a, .bottom-nav > button:not(.bottom-post) {
+    position: relative; display: grid; justify-items: center; gap: 3px; min-height: 52px; padding: 6px 0; border: 0; background: none; cursor: pointer;
+    color: hsl(var(--muted-foreground)); text-decoration: none; font: 600 11px/1.1 var(--font-display);
+  }
+  .bottom-nav svg { width: 22px; height: 22px; }
+  .bottom-nav > [aria-current="page"] { color: hsl(var(--foreground)); }
+  .bottom-nav .tab-count { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; }
+  .bottom-post { justify-self: center; width: 52px; height: 52px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
+    background: hsl(var(--brand)); color: hsl(var(--on-brand)); box-shadow: 0 6px 24px hsl(var(--brand) / .35); }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .controls { top: env(safe-area-inset-top, 0px); }
+  .site-header { position: relative; }
+}
