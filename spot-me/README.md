@@ -4,7 +4,8 @@ A training app for lifters. Members **log workouts** (lifts as sets × reps × w
 and their connections see them in a **feed**, give them a **Spot** (a quick nod) and comment. New bests are spotted
 automatically and raise the member's stats, so their level keeps up. **Progress** shows weekly totals, lift
 progress, a training calendar, streaks and records. **Leaderboards** (scaled by bodyweight, split by sex) and
-monthly **challenges** run on the same log.
+monthly **challenges** run on the same log. Leaderboards only rank what someone else saw: see
+[Keeping leaderboards honest](#keeping-leaderboards-honest).
 
 The partner board is still the core of finding people: members post when and where they're lifting and tag a
 level (bumper-plate colours: Beginner green, Intermediate yellow, Advanced blue, Elite red), and others at a
@@ -46,12 +47,14 @@ scripts/test-levels.mjs            rule tests;  server/scripts/test-spotme.mjs, 
 ```sh
 cd spot-me
 npm start            # python3 -m http.server 8811, then open http://localhost:8811
-npm test             # 35 tests: shared rules + the functions against a fake database and email
+npm test             # 38 tests: shared rules + the functions against a fake database and email
 ```
 
 With `js/config.js` blank, the site runs in **demo mode**: labelled sample sessions and members stored in your
 browser, a sign-in that sends no email, and sample members who accept connection requests and reply to messages
-after a moment. Six weeks of sample workouts fill the feed and leaderboards. On Progress, a demo-only button
+after a moment. Six weeks of sample workouts fill the feed and leaderboards. After you sign in, a sample partner
+has tagged you in a workout to confirm (top of the feed), and My sessions has two past Test Days: one you hosted
+(add results) and one you went to (confirm two results). On Progress, a demo-only button
 fills your own log with sample history so you can see the charts, and the profile sheet has a
 "Moderator view (demo)" switch with sample reports.
 
@@ -59,8 +62,8 @@ fills your own log with sample history so you can see the charts, and the profil
 
 1. **Create a Supabase project.** Under Authentication, turn on email sign-in and add your site URL to the redirect URLs.
 2. **Run the migration.** Paste `server/schema.sql` into the SQL editor and run it. It's safe to re-run, and it
-   upgrades a database made from an earlier version (it adds the workout tables, `lifters.role`, `lift_sessions.lat/lng`
-   and the wider report types).
+   upgrades a database made from an earlier version (it adds the workout tables, `lifters.role`, `lift_sessions.lat/lng`,
+   the wider report types, and the verification tables: `workout_confirms`, `test_results`, and `workouts.flags`).
 3. **Set the secrets.**
    `supabase secrets set RESEND_API_KEY=... FROM_EMAIL="Spot Me <hello@your-domain>" SITE_URL=https://your-domain MODERATOR_EMAIL=... CRON_KEY=<24+ random characters>`.
    `REMIND_HOURS` is optional and defaults to 3.
@@ -70,10 +73,33 @@ fills your own log with sample history so you can see the charts, and the profil
 6. **Point the site at the project.** Fill in `js/config.js` with the project URL and the publishable key.
 7. **Host the site.** It's a static folder: `npx wrangler deploy` from `spot-me/` (Cloudflare), Netlify, or any static host.
 
+## Keeping leaderboards honest
+
+Anyone can type in a big number, so nothing self-reported reaches a public ranking without a second person.
+
+- **Partner confirmation.** Tag the partner you trained with when you log a workout. When they tap
+  **Confirm I was there**, the workout shows as Verified. Only a connection can confirm, and one partner can
+  confirm at most 4 of the same person's workouts a month, so two friends can't vouch for each other endlessly.
+- **Test Day.** A monthly meetup posted on the partner board (focus "Test day", up to 12 people). On the day, the
+  host records each person's best single (bench, squat, deadlift) or mile time, plus a weigh-in. Another
+  attendee, not the lifter and not whoever typed it in, taps **I saw it** to confirm it. Confirmed results feed
+  the **Verified maxes** board, which is split by sex, filterable by gym, and scaled by bodyweight (the total
+  needs all three lifts).
+- **The boards.**
+  - **Verified maxes:** Test Day results only.
+  - **This week:** partner-confirmed public workouts.
+  - **Consistency:** training days in the last 4 weeks, which is hard to fake for long.
+  - **Connections:** self-reported, but only you and your connections, people who know each other.
+- **Automatic flags.** If a lift estimate comes out above 1.2× the Elite standard for the lifter's bodyweight,
+  or more than 10% over their previous best, the workout stays off the boards until a partner confirms it or a
+  moderator clears it. A run pace faster than that margin is flagged the same way. A witnessed Test Day result
+  above the elite margin goes to a moderator too. The owner sees a note explaining why. Nobody else does.
+
 ## Moderation
 
 - **Moderators.** Make someone a moderator in the SQL editor: `update lifters set role = 'moderator' where email = '...';`. They get a **Moderate** tab.
 - **Reports.** Members can report sessions, members, workouts, comments and messages sent to them. Each report emails `MODERATOR_EMAIL`. A session, workout or comment with 3 open reports is hidden automatically.
+- **Flags.** The Moderate tab lists flagged workouts and Test Day results first. **Looks real: count it** puts it on the boards. **Keep it off the boards** (or **Don't count it** for a result) keeps it off.
 - **The queue.** The Moderate tab lists open reports, newest first, with the reported text. **Dismiss**, **Hide it** or **Ban** closes every open report on the same thing and keeps an outcome note.
 - **Bans.** Banned members can still read, but can't post, join, log, comment or message, and they drop out of feeds and leaderboards. Undo with `update lifters set banned_at = null where ...`.
 
@@ -83,7 +109,7 @@ fills your own log with sample history so you can see the charts, and the profil
 - **Sex:** used only for the standards and for women-only or men-only sessions. It's shown only to accepted connections.
 - **Stats and contact line:** visible only to accepted connections.
 - **Notes and gym names:** these can't contain phone numbers, emails, links or @handles. The same goes for public workouts.
-- **Workouts:** each has its own audience: Everyone (feed and leaderboards), Connections, or Only me. Only workouts shared with Everyone count on leaderboards.
+- **Workouts:** each has its own audience: Everyone (feed and leaderboards), Connections, or Only me. Public boards count only workouts shared with Everyone. The Connections board also counts Connections workouts, and Only me never counts anywhere. Test Day results are visible to Test Day attendees, and on the Verified board once confirmed.
 - **Messages:** only between accepted connections. The email nudge (at most once a day per person) never includes the message.
 - **Emails:** members can turn them off in Settings. Sign-in links still arrive.
-- **Deleting an account:** removes the member and, by cascade, their stats, workouts, spots, comments, messages, connections and reports. Sessions they were hosting are called off first and partners are emailed.
+- **Deleting an account:** removes the member and, by cascade, their stats, workouts, spots, comments, confirmations, Test Day results, messages, connections and reports. Sessions they were hosting are called off first and partners are emailed.

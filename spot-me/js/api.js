@@ -9,7 +9,9 @@
 
 import { LEVELS, checkSession, checkName, shortName, instantIn, ymdIn, contactIn, canJoinOpenTo } from "./levels.js";
 import { checkStats } from "./standards.js";
-import { checkWorkout, checkComment, summarize, findPRs, statsFrom, boardScore, weekStart, todayIn, addDays, exerciseById, WLIMITS } from "./workouts.js";
+import { checkWorkout, checkComment, summarize, findPRs, statsFrom, boardScore, weekStart, todayIn, addDays, exerciseById, WLIMITS,
+  flagsFor, countsOnBoards, trainingDays, checkResult, resultLooksWrong, maxesBoard, PAIR_CAP } from "./workouts.js";
+import { TEST_DAY } from "./levels.js";
 
 const CFG = window.SPOTME_CONFIG || {};
 export const LIVE = /^https:\/\//.test(CFG.supabase || "") && !!CFG.key;
@@ -93,8 +95,32 @@ export async function signIn(email, name) {
     db.messages.push({ id: "msg" + Date.now(), from: "h2", to: "me", body: "Sample: good lifting with you last week. Bench again Thursday?", at: new Date(Date.now() - 36e5).toISOString(), read: false });
   }
   db.me.role = db.me.role || "member"; if (db.me.email_ok == null) db.me.email_ok = true;
+  seedMine(db);
   saveDemo(db);
   return { sent: false };
+}
+
+/* Demo: things waiting for you after sign-in, so every part of verification can be tried straight away. */
+function seedMine(db) {
+  if (db.seededMine) return;
+  db.seededMine = true;
+  const today = todayIn(TZ), now = Date.now();
+  // Dev logged yesterday's bench session and tagged you
+  db.workouts.push({ id: "w-tagme", author: "h2", sample: true, title: "Bench with a partner", done_on: addDays(today, -1), tz: TZ, gym: "Forge Barbell Club", feel: 4, visibility: "everyone",
+    with: ["me"], confirmed: [], notes: "Sample: you spotted my top set. Confirm so it counts on the verified board?", lifts: [{ ex: "bench", sets: [{ reps: 3, kg: 132.5 }, { reps: 3, kg: 132.5 }, { reps: 3, kg: 132.5 }] }], cardio: [], duration_min: 60, prs: [], created_at: new Date(now - 20 * 36e5).toISOString() });
+  const past = (id, host, partners, daysAgo, gym) => {
+    const date = addDays(today, -daysAgo);
+    db.sessions.push({ id, sample: true, host: host === "me" ? { ...db.me } : db.members[host], level: "intermediate", gym, date, start_min: 10 * 60, tz: TZ, starts_at: instantIn(date, 10 * 60, TZ).toISOString(),
+      focus: TEST_DAY, partners_wanted: 8, note: "Sample Test Day", open_to: "everyone", partners: partners.map((p) => (p === "me" ? { ...db.me } : db.members[p])), created_at: new Date(now - (daysAgo + 7) * 864e5).toISOString() });
+  };
+  // one you hosted (record results), one you went to (confirm other people's)
+  past("td-host", "me", ["h1", "h6", "h5"], 2, "Iron Works, Main St");
+  past("td-went", "h4", ["me", "h2", "h7"], 3, "Forge Barbell Club");
+  const d = addDays(today, -3);
+  db.results.push(
+    { id: "tr-p1", session_id: "td-went", lifter_id: "h2", event: "deadlift", value: 225, bodyweight_kg: 84, gym: "Forge Barbell Club", done_on: d, entered_by: "h4", confirmed_by: null, status: "pending", sample: true },
+    { id: "tr-p2", session_id: "td-went", lifter_id: "h7", event: "squat", value: 220, bodyweight_kg: 95, gym: "Forge Barbell Club", done_on: d, entered_by: "h4", confirmed_by: null, status: "pending", sample: true },
+  );
 }
 
 export async function signOut() {
@@ -146,6 +172,7 @@ function seed() {
     { host: "h5", level: "intermediate", gym: "Iron Works, Main St", d: 3, m: 12 * 60 + 15, focus: "Upper", want: 2, partners: ["h1"], note: "" },
     { host: "h6", level: "beginner", gym: "Campus Rec Center", d: 4, m: 16 * 60, focus: "Arms & shoulders", want: 1, partners: [], note: "Easy session, good vibes only.", open: "women" },
     { host: "h7", level: "advanced", gym: "Riverside Fitness", d: 5, m: 19 * 60, focus: "Pull", want: 4, partners: ["h2"], note: "Weighted pull-ups and rows." },
+    { host: "h4", level: "advanced", gym: "Forge Barbell Club", d: 6, m: 10 * 60, focus: TEST_DAY, want: 8, partners: ["h2", "h5"], note: "Monthly Test Day: weigh in, then bench, squat, deadlift singles. Mile on the track after." },
   ];
   const sessions = rows.map((r, i) => {
     const date = day(r.d);
@@ -155,7 +182,23 @@ function seed() {
       partners: r.partners.map((p) => hosts[p]), created_at: now.toISOString(),
     };
   });
-  return { sessions, me: null, reports: [], members: hosts, links: [], messages: [], ...sampleTraining(hosts, now) };
+  return { sessions, me: null, reports: [], members: hosts, links: [], messages: [], results: sampleResults(hosts, now), ...sampleTraining(hosts, now) };
+}
+
+/* Last month's sample Test Days: witnessed results that fill the Verified maxes board. */
+function sampleResults(hosts, now) {
+  const day = addDays(todayIn(TZ, now), -24), out = [];
+  const at = { "Forge Barbell Club": ["h2", "h4", "h7", "h5"], "Iron Works, Main St": ["h1", "h3", "h6"] };
+  let n = 0;
+  for (const [gym, who] of Object.entries(at)) {
+    who.forEach((id, i) => {
+      const h = hosts[id], st = h.stats, bw = st.weight_kg, witness = who[(i + 1) % who.length];
+      const r = (event, value) => out.push({ id: "tr" + ++n, session_id: "past-" + gym, lifter_id: id, event, value, bodyweight_kg: bw, gym, done_on: day, entered_by: who[0], confirmed_by: witness, status: "confirmed", sample: true });
+      r("bench", st.bench); r("squat", st.squat); r("deadlift", st.deadlift);
+      if (st.mile && st.cardio >= 35) r("mile", st.mile);
+    });
+  }
+  return out;
 }
 
 /* Six weeks of made-up training for the sample members, built from their stats so the numbers make sense. */
@@ -200,8 +243,9 @@ function sampleTraining(hosts, now) {
     }
   }
   // two partner sessions, logged once and crediting both
-  const tag = (a, b) => { const w = workouts.filter((x) => x.author === a && x.lifts.length).at(-2); if (w) { w.with = [b]; w.notes = "Partner session. Spotted each other on the top sets."; } };
-  tag("h1", "h6"); tag("h2", "h7");
+  // partner sessions, logged once and crediting both; the partner confirmed they were there
+  const PAIRS = { h1: "h6", h6: "h1", h2: "h7", h7: "h2", h4: "h2", h5: "h1", h3: "h5" };
+  for (const w of workouts) if (w.lifts.length && PAIRS[w.author] && rnd() < 0.45) { w.with = [PAIRS[w.author]]; w.confirmed = [PAIRS[w.author]]; if (!w.notes) w.notes = "Partner session. Spotted each other on the top sets."; }
   // records each workout set, against that member's earlier ones
   workouts.sort((a, b) => a.done_on.localeCompare(b.done_on));
   const seen = {};
@@ -218,9 +262,10 @@ function sampleTraining(hosts, now) {
 function demo() {
   let db = store.get(DEMO_KEY);
   // re-seed once every sample has gone past, so the demo never shows an empty board
-  if (!db || !db.members || !db.workouts || !db.sessions.some((s) => Date.parse(s.starts_at) > Date.now())) {
+  if (!db || !db.members || !db.workouts || !db.results || !db.sessions.some((s) => Date.parse(s.starts_at) > Date.now())) {
     const old = db || {}; db = seed();
     db.me = old.me || null; db.links = old.links || []; db.messages = old.messages || [];
+    if (db.me) seedMine(db);
     if (old.workouts) {  // keep what you logged, your comments and your spots
       db.workouts.push(...old.workouts.filter((w) => w.author === "me"));
       db.comments.push(...(old.comments || []).filter((c) => c.author === "me" && db.workouts.some((w) => w.id === c.wid)));
@@ -262,6 +307,9 @@ function workoutView(db, w) {
     lifts: w.lifts, cardio: w.cardio, duration_min: w.duration_min ?? null, prs: w.prs || [],
     with: (w.with || []).map((id) => personOf(db, id)).filter(Boolean).map(pub),
     spots: spots.length, spotted: !!me && spots.includes(me.id), comments: db.comments.filter((c) => c.wid === w.id && !c.hidden).length,
+    verified: (w.confirmed || []).length > 0, confirmed_by: (w.confirmed || []).map((id) => personOf(db, id)).filter(Boolean).map(pub),
+    can_confirm: !!me && w.author !== me.id && (w.with || []).includes(me.id) && !(w.confirmed || []).includes(me.id),
+    flags: !!me && (w.author === me.id || me.role === "moderator") ? (w.flags || []) : [], cleared: !!w.cleared,
   };
 }
 const newest = (a, b) => b.done_on.localeCompare(a.done_on) || String(b.created_at).localeCompare(String(a.created_at));
@@ -290,6 +338,32 @@ function reportSubject(db, r) {
   if (r.kind === "comment") { const c = db.comments.find((x) => x.id === r.subject); return c ? { label: "Comment", body: c.body, member: pub(personOf(db, c.author)), hidden: !!c.hidden } : null; }
   if (r.kind === "message") { const m = db.messages.find((x) => x.id === r.subject); return m ? { label: "Message", body: m.body, member: pub(personOf(db, m.from)), hidden: false } : null; }
   const m = personOf(db, r.subject); return m ? { label: "Member", body: "", member: pub(m), hidden: false } : null;
+}
+function testDayView(db, s) {
+  const me = db.me, people = [s.host, ...s.partners];
+  return {
+    id: s.id, gym: s.gym, date: s.date, start_min: s.start_min, starts_at: s.starts_at, sample: !!s.sample, host: pub(s.host), mine: !!me && s.host.id === me.id,
+    attendees: people.map((p) => ({ ...pub(personOf(db, p.id) || p), me: !!me && p.id === me.id })),
+    results: db.results.filter((r) => r.session_id === s.id).map((r) => ({
+      id: r.id, lifter_id: r.lifter_id, event: r.event, value: r.value, bodyweight_kg: r.bodyweight_kg, status: r.status,
+      confirmed_by: r.confirmed_by ? pub(personOf(db, r.confirmed_by) || { id: r.confirmed_by, name: "Member" }) : null,
+      can_confirm: !!me && r.status === "pending" && r.lifter_id !== me.id && r.entered_by !== me.id,
+      can_remove: !!me && r.entered_by === me.id && r.status !== "confirmed",
+    })),
+  };
+}
+/** A witness confirms: a plausible result counts at once (and raises the lifter's stats); an outlandish one waits for a moderator. */
+function settleResult(db, r, witnessId) {
+  const p = personOf(db, r.lifter_id) || {};
+  r.confirmed_by = witnessId;
+  r.status = resultLooksWrong(r, p.sex) ? "flagged" : "confirmed";
+  if (r.status === "confirmed") raiseFromResult(p, r);
+}
+function raiseFromResult(p, r) {
+  if (!p) return;
+  const st = (p.stats ||= {});
+  if (r.event === "mile") { if (!st.mile || r.value < st.mile) st.mile = r.value; }
+  else if (!st[r.event] || r.value > st[r.event]) st[r.event] = r.value;
 }
 const needMod = (db) => { const me = needMe(db); if (me.role !== "moderator") fail("Moderators only."); return me; };
 
@@ -387,6 +461,7 @@ const demoApi = {
     const history = db.workouts.filter((w) => w.author === me.id);
     const w = { id: "mw" + Date.now(), author: me.id, ...c.value, created_at: new Date().toISOString() };
     w.prs = findPRs(w, history);
+    w.flags = flagsFor(w, history, { sex: me.sex, weight_kg: (me.stats || {}).weight_kg });
     const patch = statsFrom(w, me.stats || {});
     if (Object.keys(patch).length) me.stats = { ...(me.stats || {}), ...patch };
     db.workouts.push(w); saveDemo(db);
@@ -443,17 +518,98 @@ const demoApi = {
     const db = demo();
     return { workouts: db.workouts.filter((w) => w.author === id && canSee(db, w)).sort(newest).slice(0, 30).map((w) => workoutView(db, w)) };
   },
-  async leaderboard(metric = "volume_bw", sex = "", scope = "all") {
-    const db = demo(); const me = db.me;
-    const start = weekStart(todayIn(TZ));
-    const people = [...Object.values(db.members), ...(me ? [me] : [])].filter((p) => !p.banned)
-      .filter((p) => !sex || p.sex === sex)
-      .filter((p) => scope !== "connections" || (me && (p.id === me.id || isConnected(db, me.id, p.id))));
-    const rows = people.map((p) => {
-      const ws = db.workouts.filter((w) => w.author === p.id && w.done_on >= start && !w.hidden && (w.visibility === "everyone" || p.id === (me && me.id) || (scope === "connections" && w.visibility === "connections")));
-      return { member: pub(p), me: !!me && p.id === me.id, value: boardScore(ws, metric, (p.stats || {}).weight_kg), sample: p.id !== "me", noWeight: metric === "volume_bw" && !(p.stats || {}).weight_kg };
+  /** kind: maxes | week | consistency | connections. opts: { metric, event, sex, gym } */
+  async leaderboard(kind = "maxes", opts = {}) {
+    const db = demo(); const me = db.me; const today = todayIn(TZ), start = weekStart(today);
+    const ok = (p) => p && !p.banned && (!opts.sex || p.sex === opts.sex);
+    const row = (p, value, extra = {}) => ({ member: pub(p), me: !!me && p.id === me.id, sample: p.id !== "me", value, ...extra });
+    const everyone = [...Object.values(db.members), ...(me ? [me] : [])];
+    if (kind === "maxes") {
+      const event = opts.event || "total";
+      const res = db.results.filter((r) => r.status === "confirmed" && (!opts.gym || r.gym === opts.gym));
+      const rows = maxesBoard(res, event).map((r) => ({ r, p: personOf(db, r.lifter_id) })).filter(({ p }) => ok(p)).map(({ r, p }) => row(p, r.score, r));
+      return { rows, gyms: [...new Set(db.results.filter((r) => r.status === "confirmed").map((r) => r.gym))].sort(), week_start: start };
+    }
+    if (kind === "week") {
+      const metric = opts.metric || "volume_bw";
+      const rows = everyone.filter(ok).map((p) => row(p, boardScore(db.workouts.filter((w) => w.author === p.id && w.done_on >= start && !w.hidden && w.visibility === "everyone" && (w.confirmed || []).length), metric, (p.stats || {}).weight_kg),
+        { noWeight: metric === "volume_bw" && !(p.stats || {}).weight_kg })).filter((r) => r.value > 0 || r.me).sort((a, b) => b.value - a.value);
+      return { rows, week_start: start };
+    }
+    if (kind === "consistency") {
+      const rows = everyone.filter(ok).map((p) => row(p, trainingDays(db.workouts.filter((w) => w.author === p.id && w.visibility === "everyone" && countsOnBoards({ ...w, verified: (w.confirmed || []).length })), today)))
+        .filter((r) => r.value > 0 || r.me).sort((a, b) => b.value - a.value);
+      return { rows, week_start: start };
+    }
+    if (!me) return { rows: [], week_start: start };
+    const metric = opts.metric || "volume_bw";
+    const rows = everyone.filter((p) => ok(p) && (p.id === me.id || isConnected(db, me.id, p.id))).map((p) => {
+      const ws = db.workouts.filter((w) => w.author === p.id && w.done_on >= start && w.visibility !== "only_me" && countsOnBoards({ ...w, verified: (w.confirmed || []).length }));
+      return row(p, boardScore(ws, metric, (p.stats || {}).weight_kg), { noWeight: metric === "volume_bw" && !(p.stats || {}).weight_kg });
     }).filter((r) => r.value > 0 || r.me).sort((a, b) => b.value - a.value);
     return { rows, week_start: start };
+  },
+
+  /* ── verification ── */
+  async confirmWorkout(id) {
+    const db = demo(); const me = needMe(db);
+    const w = db.workouts.find((x) => x.id === id);
+    if (!w || !(w.with || []).includes(me.id) || w.author === me.id) fail("Only a partner tagged on this workout can confirm it.");
+    if (!isConnected(db, me.id, w.author)) fail("You can confirm workouts for people you're connected with.");
+    if ((w.confirmed || []).includes(me.id)) return { workout: workoutView(db, w) };
+    const month = w.done_on.slice(0, 7);
+    const used = db.workouts.filter((x) => x.author === w.author && x.done_on.slice(0, 7) === month && (x.confirmed || []).includes(me.id)).length;
+    if (used >= PAIR_CAP) fail(`You've confirmed ${PAIR_CAP} of ${shortName(personOf(db, w.author).name)}'s workouts this month. The limit keeps the boards honest.`);
+    (w.confirmed ||= []).push(me.id); saveDemo(db);
+    return { workout: workoutView(db, w) };
+  },
+  async toConfirm() {
+    const db = demo(); const me = needMe(db);
+    const since = addDays(todayIn(TZ), -14);
+    const workouts = db.workouts.filter((w) => w.done_on >= since && w.author !== me.id && (w.with || []).includes(me.id) && !(w.confirmed || []).includes(me.id)).map((w) => workoutView(db, w));
+    const mineIn = new Set(db.sessions.filter((s) => s.focus === TEST_DAY && (s.host.id === me.id || s.partners.some((p) => p.id === me.id))).map((s) => s.id));
+    const results = db.results.filter((r) => r.status === "pending" && mineIn.has(r.session_id) && r.lifter_id !== me.id && r.entered_by !== me.id).length;
+    return { workouts, results };
+  },
+  /** Test Days you hosted or joined that have started (last 14 days), with attendees and results. */
+  async testDays() {
+    const db = demo(); const me = needMe(db);
+    const since = Date.now() - 14 * 864e5;
+    const list = db.sessions.filter((s) => s.focus === TEST_DAY && Date.parse(s.starts_at) <= Date.now() && Date.parse(s.starts_at) > since && (s.host.id === me.id || s.partners.some((p) => p.id === me.id)));
+    return { testDays: list.sort((a, b) => b.starts_at.localeCompare(a.starts_at)).map((s) => testDayView(db, s)) };
+  },
+  async recordResult(sessionId, input) {
+    const db = demo(); const me = needMe(db);
+    const s = db.sessions.find((x) => x.id === sessionId);
+    if (!s || s.focus !== TEST_DAY || s.host.id !== me.id) fail("Only the host records Test Day results.");
+    if (Date.parse(s.starts_at) > Date.now()) fail("Record results once the Test Day has started.");
+    if (Date.now() - Date.parse(s.starts_at) > 7 * 864e5) fail("Results can be added for 7 days after a Test Day.");
+    if (![s.host.id, ...s.partners.map((p) => p.id)].includes(input.lifter_id)) fail("Pick someone who was at this Test Day.");
+    const c = checkResult(input); if (!c.ok) fail(c.reason);
+    const r = { id: "r" + Date.now(), session_id: s.id, lifter_id: input.lifter_id, ...c.value, gym: s.gym, done_on: s.date, entered_by: me.id, confirmed_by: null, status: "pending" };
+    db.results = db.results.filter((x) => !(x.session_id === s.id && x.lifter_id === r.lifter_id && x.event === r.event && x.status !== "confirmed"));
+    db.results.push(r); saveDemo(db);
+    // demo: another sample attendee confirms after a moment, so you can see the whole flow
+    const witness = [s.host, ...s.partners].find((p) => p.id !== me.id && p.id !== r.lifter_id && db.members[p.id]);
+    if (witness) setTimeout(() => { const d = demo(); const x = d.results.find((y) => y.id === r.id); if (x && x.status === "pending") { settleResult(d, x, witness.id); saveDemo(d); document.dispatchEvent(new CustomEvent("spotme:results")); } }, 2500);
+    return { testDay: testDayView(db, s) };
+  },
+  async removeResult(id) {
+    const db = demo(); const me = needMe(db);
+    const r = db.results.find((x) => x.id === id);
+    if (!r || r.entered_by !== me.id || r.status === "confirmed") fail("You can remove results you entered that aren't confirmed yet.");
+    db.results = db.results.filter((x) => x !== r); saveDemo(db); return { ok: true };
+  },
+  async confirmResult(id) {
+    const db = demo(); const me = needMe(db);
+    const r = db.results.find((x) => x.id === id);
+    const s = r && db.sessions.find((x) => x.id === r.session_id);
+    if (!r || !s || ![s.host.id, ...s.partners.map((p) => p.id)].includes(me.id)) fail("Only someone who was at the Test Day can confirm.");
+    if (r.lifter_id === me.id) fail("Someone else has to confirm your own result.");
+    if (r.entered_by === me.id) fail("Another attendee has to confirm the results you entered.");
+    if (r.status !== "pending") return { ok: true, status: r.status };
+    settleResult(db, r, me.id); saveDemo(db);
+    return { ok: true, status: r.status };
   },
   async inbox() {
     const db = demo(); const me = needMe(db);
@@ -496,6 +652,7 @@ const demoApi = {
     db.comments = db.comments.filter((c) => c.author !== me.id);
     for (const k of Object.keys(db.spots)) db.spots[k] = db.spots[k].filter((x) => x !== me.id);
     db.messages = db.messages.filter((m) => m.from !== me.id && m.to !== me.id);
+    db.results = db.results.filter((r) => r.lifter_id !== me.id);
     db.links = db.links.filter((l) => l.from !== me.id && l.to !== me.id);
     db.me = null; saveDemo(db); return { ok: true };
   },
@@ -513,7 +670,26 @@ const demoApi = {
     const db = demo(); const me = needMe(db);
     me.role = on ? "moderator" : "member";
     if (on && !db.reports.some((r) => r.status === "open")) db.reports.push(...sampleReports(db));
+    // and one flagged workout and one flagged Test Day result to review
+    if (on && !db.workouts.some((w) => w.id === "w-flag")) {
+      db.workouts.push({ id: "w-flag", author: "h3", sample: true, title: "Huge day??", done_on: todayIn(TZ), tz: TZ, gym: "Northside Community Gym", visibility: "everyone", with: [], confirmed: [], notes: "Sample: new deadlift PR",
+        lifts: [{ ex: "deadlift", sets: [{ reps: 3, kg: 300 }] }], cardio: [], duration_min: 50, prs: [], created_at: new Date().toISOString(), flags: [{ ex: "deadlift", why: "above_elite", value: 330, limit: 324 }] });
+      db.results.push({ id: "tr-flag", session_id: "past-x", lifter_id: "h6", event: "bench", value: 140, bodyweight_kg: 66, gym: "Campus Rec Center", done_on: addDays(todayIn(TZ), -4), entered_by: "h1", confirmed_by: "h3", status: "flagged", sample: true });
+    }
     saveDemo(db); return { me: { ...me } };
+  },
+  async modFlags() {
+    const db = demo(); needMod(db);
+    const workouts = db.workouts.filter((w) => (w.flags || []).length && !(w.confirmed || []).length && !w.cleared && !w.rejected).map((w) => workoutView(db, w));
+    const results = db.results.filter((r) => r.status === "flagged").map((r) => ({ id: r.id, event: r.event, value: r.value, bodyweight_kg: r.bodyweight_kg, gym: r.gym, done_on: r.done_on,
+      member: pub(personOf(db, r.lifter_id) || { id: r.lifter_id, name: "Member" }), confirmed_by: pub(personOf(db, r.confirmed_by) || { id: r.confirmed_by, name: "Member" }) }));
+    return { workouts, results };
+  },
+  async modClear(type, id, ok) {
+    const db = demo(); needMod(db);
+    if (type === "workout") { const w = db.workouts.find((x) => x.id === id); if (!w) fail("That workout is gone."); if (ok) w.cleared = true; else w.rejected = true; }
+    else { const r = db.results.find((x) => x.id === id); if (!r) fail("That result is gone."); r.status = ok ? "confirmed" : "rejected"; if (ok) raiseFromResult(personOf(db, r.lifter_id), r); }
+    saveDemo(db); return { ok: true };
   },
   async modReports() {
     const db = demo(); needMod(db);
@@ -560,7 +736,15 @@ const liveApi = {
   deleteComment: (id) => call("delete_comment", { id }, "spotme-train"),
   progress: () => call("progress", {}, "spotme-train"),
   memberWorkouts: (id) => call("member_workouts", { id }, "spotme-train"),
-  leaderboard: (metric, sex, scope) => call("leaderboard", { metric, sex, scope, tz: TZ }, "spotme-train"),
+  leaderboard: (kind, opts) => call("leaderboard", { kind, ...opts, tz: TZ }, "spotme-train"),
+  confirmWorkout: (id) => call("confirm_workout", { id }, "spotme-train"),
+  toConfirm: () => call("to_confirm", {}, "spotme-train"),
+  testDays: () => call("test_days", {}, "spotme-train"),
+  recordResult: (session_id, r) => call("record_result", { session_id, ...r }, "spotme-train"),
+  removeResult: (id) => call("remove_result", { id }, "spotme-train"),
+  confirmResult: (id) => call("confirm_result", { id }, "spotme-train"),
+  modFlags: () => call("mod_flags", {}, "spotme-train"),
+  modClear: (type, id, ok) => call("mod_clear", { type, id, ok }, "spotme-train"),
   inbox: () => call("inbox", {}, "spotme-train"),
   thread: (id) => call("thread", { id }, "spotme-train"),
   send: (id, body) => call("send", { id, body }, "spotme-train"),

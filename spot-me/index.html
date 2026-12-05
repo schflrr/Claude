@@ -51,14 +51,23 @@
           <button type="button" data-tab="challenges" aria-pressed="false">Challenges</button>
         </div>
         <div id="feedPane">
+          <div class="card confirm-box" id="confirmBox" hidden></div>
           <div class="chip-row" id="feedScope" role="toolbar" aria-label="Whose workouts"></div>
           <ul class="cards" id="feedList"></ul>
         </div>
         <div id="boardsPane" hidden>
-          <div class="chip-row" id="lbMetric" role="toolbar" aria-label="Leaderboard"></div>
-          <div class="chip-row" id="lbFilter" role="toolbar" aria-label="Who to compare"></div>
+          <div class="chip-row lb-kinds" id="lbKind" role="toolbar" aria-label="Which leaderboard"></div>
           <p class="small muted" id="lbBlurb"></p>
+          <div class="chip-row chip-row-sm" id="lbMetric" role="toolbar" aria-label="Measure"></div>
+          <div class="lb-filters"><div class="chip-row chip-row-sm" id="lbFilter" role="toolbar" aria-label="Who to compare"></div><label class="sr-only" for="lbGym">Gym</label><select class="field field-sm" id="lbGym" hidden></select></div>
           <ol class="card lb-list" id="lbList"></ol>
+          <details class="card how-verify"><summary>How do you know these are real?</summary>
+            <ul>
+              <li><b>Verified maxes</b> come from <b>Test Days</b>: a meetup at a gym where the host weighs everyone in and records each best single (and the mile). Another attendee, not the lifter and not the host, confirms each result.</li>
+              <li><b>Verified week</b> counts only workouts a tagged training partner confirmed. The same partner can confirm up to 4 of your workouts a month, so you need more than one friend.</li>
+              <li><b>Consistency</b> and <b>Connections</b> are self-reported. Days trained are hard to fake by much, and your connections can see what you log.</li>
+              <li>Numbers far past elite for your bodyweight, or a jump of more than 10% over your best, are <b>flagged</b> and stay off every board until a partner confirms them or a moderator clears them. Anyone can report a result.</li>
+            </ul></details>
         </div>
         <div id="challengesPane" hidden>
           <h2 class="h3" id="chHead">Challenges</h2>
@@ -122,6 +131,11 @@
       </div>
       <div id="mineSignedIn" hidden>
         <ul class="cards" id="mineCards"></ul>
+        <div class="stack" style="--stack-gap:12px;margin-top:28px" id="testDaysWrap" hidden>
+          <h2 class="h3">Test Day results</h2>
+          <p class="small muted">The host records each attendee's best single and weigh-in. Another attendee confirms each result before it counts on Verified maxes.</p>
+          <ul class="cards td-list" id="testDays"></ul>
+        </div>
         <div class="card feed-box" id="feedBox" style="margin-top:16px">
           <h2 class="h3">Calendar feed</h2>
           <p class="small muted">Subscribe once in Google, Apple or Outlook Calendar and every session you host or join appears there automatically.</p>
@@ -203,6 +217,8 @@
     </div>
     <div class="board gutter container">
       <div id="modNo" class="empty" hidden><h3>Moderators only</h3><p class="muted small">This page is for the Spot Me moderators.</p></div>
+      <div class="stack" style="--stack-gap:12px;margin-bottom:28px" id="modFlagsWrap" hidden><h2 class="h3">Flagged numbers</h2><p class="small muted">Off the leaderboards until you clear them, or (for workouts) a tagged partner confirms.</p><ul class="cards" id="modFlags"></ul></div>
+      <h2 class="h3" id="modReportsHead" hidden style="margin-bottom:12px">Reports</h2>
       <ul class="cards" id="modList"></ul>
     </div>
   </section>
@@ -266,6 +282,7 @@
     <fieldset>
       <legend class="label">Training focus</legend>
       <div class="choice-row" id="pFocus" role="radiogroup" aria-label="Training focus"></div>
+      <span class="hint" id="pFocusHint"></span>
     </fieldset>
 
     <div class="field-group">

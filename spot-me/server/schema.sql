@@ -37,8 +37,8 @@ create table if not exists lift_sessions (
   start_min        int  not null check (start_min between 0 and 1439),
   tz               text not null default 'UTC',
   starts_at        timestamptz not null,
-  focus            text not null check (focus in ('Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Powerlifting', 'Olympic lifts', 'Arms & shoulders')),
-  partners_wanted  int  not null check (partners_wanted between 1 and 4),
+  focus            text not null check (focus in ('Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Powerlifting', 'Olympic lifts', 'Arms & shoulders', 'Test day')),
+  partners_wanted  int  not null check (partners_wanted between 1 and 12),   -- 1 to 4, or up to 12 for a Test Day (checked in code)
   note             text not null default '' check (length(note) <= 160),
   open_to          text not null default 'everyone' check (open_to in ('everyone', 'women', 'men')),
   lat              double precision check (lat between -90 and 90),     -- the gym's pin (a public place), optional
@@ -125,6 +125,9 @@ create table if not exists workouts (
   cardio        jsonb not null default '[]'::jsonb,
   with_ids      uuid[] not null default '{}',              -- tagged connections (a partner session, logged once)
   prs           jsonb not null default '[]'::jsonb,        -- records it set when it was logged
+  flags         jsonb not null default '[]'::jsonb,        -- numbers that look wrong: off the boards until confirmed or cleared
+  cleared_at    timestamptz,                               -- a moderator said the flagged numbers are real
+  rejected_at   timestamptz,                               -- a moderator kept it off the boards
   volume_kg     int not null default 0,
   distance_km   numeric(8,2) not null default 0,
   minutes       int not null default 0,
@@ -151,6 +154,33 @@ create table if not exists workout_comments (
 );
 create index if not exists workout_comments_workout on workout_comments (workout_id, created_at);
 
+-- ── verification: what someone else saw ──
+create table if not exists workout_confirms (            -- a tagged partner says "I was there"
+  workout_id  uuid not null references workouts (id) on delete cascade,
+  lifter_id   uuid not null references lifters (id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (workout_id, lifter_id)
+);
+create index if not exists workout_confirms_lifter on workout_confirms (lifter_id, created_at);
+
+create table if not exists test_results (                -- Test Day: the host records, another attendee confirms
+  id             uuid primary key default gen_random_uuid(),
+  session_id     uuid not null references lift_sessions (id) on delete cascade,
+  lifter_id      uuid not null references lifters (id) on delete cascade,
+  event          text not null check (event in ('bench', 'squat', 'deadlift', 'mile')),
+  value          numeric(7,1) not null,                    -- kg, or seconds for the mile
+  bodyweight_kg  numeric(5,1) not null check (bodyweight_kg between 30 and 250),   -- from the weigh-in on the day
+  gym            text not null default '',
+  done_on        date not null,
+  entered_by     uuid references lifters (id) on delete set null,
+  confirmed_by   uuid references lifters (id) on delete set null,
+  status         text not null default 'pending' check (status in ('pending', 'confirmed', 'flagged', 'rejected')),
+  created_at     timestamptz not null default now(),
+  confirmed_at   timestamptz
+);
+create index if not exists test_results_session on test_results (session_id);
+create index if not exists test_results_board on test_results (event, status);
+
 -- ── plumbing (same as Lumevina) ──
 create table if not exists sent_messages (
   id       bigint generated always as identity primary key,
@@ -176,6 +206,8 @@ alter table lift_messages  enable row level security;
 alter table workouts       enable row level security;
 alter table workout_spots  enable row level security;
 alter table workout_comments enable row level security;
+alter table workout_confirms enable row level security;
+alter table test_results   enable row level security;
 alter table sent_messages  enable row level security;
 alter table request_log    enable row level security;
 drop policy if exists "own profile" on lifters;
@@ -186,6 +218,13 @@ create policy "own profile" on lifters for select using (auth.uid() = id);
 alter table lifters       add column if not exists role text not null default 'member';
 alter table lift_sessions add column if not exists lat double precision;
 alter table lift_sessions add column if not exists lng double precision;
+alter table workouts add column if not exists flags jsonb not null default '[]'::jsonb;
+alter table workouts add column if not exists cleared_at timestamptz;
+alter table workouts add column if not exists rejected_at timestamptz;
+alter table lift_sessions drop constraint if exists lift_sessions_focus_check;
+alter table lift_sessions add constraint lift_sessions_focus_check check (focus in ('Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body', 'Powerlifting', 'Olympic lifts', 'Arms & shoulders', 'Test day'));
+alter table lift_sessions drop constraint if exists lift_sessions_partners_wanted_check;
+alter table lift_sessions add constraint lift_sessions_partners_wanted_check check (partners_wanted between 1 and 12);
 alter table lift_reports drop constraint if exists lift_reports_subject_type_check;
 alter table lift_reports add constraint lift_reports_subject_type_check check (subject_type in ('session', 'lifter', 'workout', 'comment', 'message'));
 

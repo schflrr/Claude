@@ -9,6 +9,7 @@
    bench on their profile, so their level keeps up without retyping numbers). */
 
 import { contactIn } from "./levels.js";
+import { STANDARDS } from "./standards.js";
 
 export const EXERCISES = [
   { id: "bench", name: "Bench press", kind: "lift", stat: "bench" },
@@ -313,6 +314,13 @@ export const BOARDS = [
   { id: "minutes", name: "Time", blurb: "Active minutes this week" },
   { id: "count", name: "Workouts", blurb: "Workouts logged this week" },
 ];
+/** The four leaderboards. Only the first two are public rankings of numbers, and both need a witness. */
+export const BOARD_KINDS = [
+  { id: "maxes", name: "Verified maxes", blurb: "Best single lifts and mile times from Test Days, confirmed by another attendee." },
+  { id: "week", name: "Verified week", blurb: "This week's workouts that a training partner confirmed." },
+  { id: "consistency", name: "Consistency", blurb: "Days trained in the last 4 weeks. Self-reported, but hard to fake by much." },
+  { id: "connections", name: "Connections", blurb: "You and the people you're connected with, self-reported. Friends keep each other honest." },
+];
 export function boardScore(workouts, metric, weightKg) {
   let v = 0;
   for (const w of workouts || []) {
@@ -321,4 +329,97 @@ export function boardScore(workouts, metric, weightKg) {
   }
   if (metric === "volume_bw") return weightKg > 0 ? Math.round(v / weightKg) : 0;
   return metric === "km" ? Math.round(v * 10) / 10 : v;
+}
+
+/* ════════════ keeping leaderboards honest ════════════
+   Anyone can type anything, so the public boards only count what someone else saw:
+   - a workout is VERIFIED once a tagged training partner confirms they were there;
+   - a Test Day RESULT is verified once another attendee (not the lifter, not the host who entered it) confirms it.
+   Workouts with numbers that look wrong are FLAGGED and stay off every board until a partner confirms them
+   or a moderator clears them. */
+
+/** How many of one person's workouts the same partner can confirm in a calendar month. */
+export const PAIR_CAP = 4;
+const ELITE_MARGIN = 1.2, JUMP = 1.1;
+
+/** Why a workout looks wrong, if it does: [{ ex, why: "above_elite" | "jump", value, limit }]. */
+export function flagsFor(w, history, { sex, weight_kg } = {}) {
+  const out = [], s = summarize(w), prev = {};
+  for (const h of history || []) for (const [ex, v] of Object.entries(summarize(h).best)) if (v > (prev[ex] || 0)) prev[ex] = v;
+  const std = (stat) => STANDARDS[stat] && (STANDARDS[stat][sex] || STANDARDS[stat].male);   // no sex given: the more generous scale
+  for (const [ex, v] of Object.entries(s.best)) {
+    const stat = (exerciseById(ex) || {}).stat;
+    if (stat && weight_kg > 0) {
+      const limit = round1(std(stat)[2] * weight_kg * ELITE_MARGIN);
+      if (v > limit) { out.push({ ex, why: "above_elite", value: v, limit }); continue; }
+    }
+    if (prev[ex] && v > prev[ex] * JUMP) out.push({ ex, why: "jump", value: v, limit: round1(prev[ex] * JUMP) });
+  }
+  for (const c of w.cardio || []) if (c.ex === "run" && c.km >= 1.6) {
+    const mile = Math.round((c.sec / c.km) * KM_PER_MI), limit = Math.round(std("mile")[2] / ELITE_MARGIN);
+    if (mile < limit && !out.some((f) => f.ex === "run")) out.push({ ex: "run", why: "above_elite", value: mile, limit });
+  }
+  return out;
+}
+export function flagLabel(f, unit = "kg") {
+  const ex = exerciseById(f.ex), name = ex ? ex.name : f.ex, mass = (kg) => `${round1(unit === "lb" ? kg / 0.45359237 : kg)} ${unit}`;
+  if (f.ex === "run") return `Run pace works out to a ${fmtDuration(f.value)} mile, well past elite`;
+  return f.why === "above_elite" ? `${name} ${mass(f.value)} est. max is well past elite for your bodyweight` : `${name} jumped more than 10% past your best`;
+}
+/** Self-reported boards skip flagged workouts until someone vouches for them. */
+export const countsOnBoards = (w) => !w.hidden && (!(w.flags || []).length || !!w.verified || !!w.cleared);
+
+/** Distinct training days in the last 28 days (the consistency board). */
+export function trainingDays(workouts, today) {
+  const from = addDays(today, -27);
+  return new Set((workouts || []).filter((w) => w.done_on >= from && w.done_on <= today).map((w) => w.done_on)).size;
+}
+
+/* ── Test Day results ── */
+export const TEST_EVENTS = [
+  { id: "bench", name: "Bench press", kind: "lift" },
+  { id: "squat", name: "Squat", kind: "lift" },
+  { id: "deadlift", name: "Deadlift", kind: "lift" },
+  { id: "mile", name: "Mile run", kind: "time" },
+];
+/** One result as the host enters it: { event, value (kg, or seconds for the mile), bodyweight_kg (weighed in on the day) }. */
+export function checkResult(r) {
+  const ev = TEST_EVENTS.find((e) => e.id === (r && r.event));
+  if (!ev) return { ok: false, reason: "Pick the lift or the mile." };
+  const value = Number(r.value), bw = Number(r.bodyweight_kg);
+  if (!(bw >= 30 && bw <= 250)) return { ok: false, reason: "Add their bodyweight from the weigh-in (30 to 250 kg)." };
+  if (ev.kind === "lift" && !(value >= 1 && value <= 500)) return { ok: false, reason: `${ev.name}: 1 to 500 kg.` };
+  if (ev.kind === "time" && !(Number.isInteger(value) && value >= 180 && value <= 1800)) return { ok: false, reason: "Mile: write it like 7:45." };
+  return { ok: true, value: { event: ev.id, value: ev.kind === "lift" ? round1(value) : value, bodyweight_kg: round1(bw) } };
+}
+/** A witnessed result can still be a typo: past the same elite margin, a moderator looks first. */
+export function resultLooksWrong(r, sex) {
+  const st = STANDARDS[r.event]; if (!st) return false;
+  const elite = (st[sex] || st.male)[2];
+  return r.event === "mile" ? r.value < elite / ELITE_MARGIN : r.value > elite * r.bodyweight_kg * ELITE_MARGIN;
+}
+/** Each lifter's best confirmed result for one event (or "total": best bench + squat + deadlift, all three needed). */
+export function maxesBoard(results, event) {
+  const best = new Map();   // lifter → event → best result
+  for (const r of results || []) {
+    const m = best.get(r.lifter_id) || {};
+    const cur = m[r.event];
+    const better = !cur || (r.event === "mile" ? r.value < cur.value : r.value / r.bodyweight_kg > cur.value / cur.bodyweight_kg);
+    if (better) m[r.event] = r;
+    best.set(r.lifter_id, m);
+  }
+  const rows = [];
+  for (const [lifter_id, m] of best) {
+    if (event === "total") {
+      if (!m.bench || !m.squat || !m.deadlift) continue;
+      const kg = round1(m.bench.value + m.squat.value + m.deadlift.value);
+      const ratio = Math.round((m.bench.value / m.bench.bodyweight_kg + m.squat.value / m.squat.bodyweight_kg + m.deadlift.value / m.deadlift.bodyweight_kg) * 100) / 100;
+      rows.push({ lifter_id, kg, ratio, score: ratio, gym: m.deadlift.gym || "" });
+    } else if (m[event]) {
+      const r = m[event];
+      rows.push(event === "mile" ? { lifter_id, sec: r.value, score: -r.value, gym: r.gym || "" }
+        : { lifter_id, kg: r.value, ratio: Math.round((r.value / r.bodyweight_kg) * 100) / 100, score: r.value / r.bodyweight_kg, gym: r.gym || "" });
+    }
+  }
+  return rows.sort((a, b) => b.score - a.score);
 }

@@ -4,12 +4,14 @@
    board.js owns the shared pieces (sheets, sign-in, profile, member sheet) and hands them in as `ctx`.
    Everything members typed reaches the page as text (esc), never as markup. */
 
-import { levelById } from "./levels.js";
+import { levelById, whenLabel } from "./levels.js";
 import { fromKg, toKg, round1 } from "./standards.js";
 import {
   LIFTS, CARDIO, VISIBILITY, FEELS, WLIMITS, BOARDS, exerciseById, summarize, prLabel, parseDuration, fmtDuration, fmtMinutes,
   fmtPace, KM_PER_MI, weeks, streak, days, liftSeries, bestLifts, challengeProgress, todayIn, addDays, weekStart, daysBetween,
+  BOARD_KINDS, TEST_EVENTS, flagLabel, PAIR_CAP,
 } from "./workouts.js";
+import { parseMile, fmtMile } from "./standards.js";
 import { api, LIVE, signedIn, viewerTz } from "./api.js";
 
 export function initTrain(ctx) {
@@ -40,6 +42,8 @@ export function initTrain(ctx) {
     comment: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>`,
     lock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`,
     people: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7"/></svg>`,
+    check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`,
+    flag: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>`,
     trophy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8 20h8"/></svg>`,
   };
 
@@ -83,6 +87,9 @@ export function initTrain(ctx) {
       ${statRow(w)}
       ${w.prs.length ? `<div class="w-prs">${w.prs.map((p) => `<span class="pr-pill">${ICON.trophy}<b>PR</b> ${esc(prLabel(p, unit()))}</span>`).join("")}</div>` : ""}
       ${exList(w, full ? 0 : 3)}
+      ${w.verified ? `<p class="w-verified small">${ICON.check}<span>Verified · confirmed by ${w.confirmed_by.map((p) => esc(p.name)).join(", ")}</span></p>` : ""}
+      ${w.flags && w.flags.length && !w.verified && !w.cleared ? `<p class="w-flag small">${ICON.flag}<span><b>Off the leaderboards for now.</b> ${w.flags.map((f) => esc(flagLabel(f, unit()))).join("; ")}. A tagged partner's confirmation or a moderator clears it.</span></p>` : ""}
+      ${w.can_confirm ? `<div class="w-confirm"><span class="small">You were tagged. Were you there?</span><button type="button" class="btn btn-primary btn-sm" data-wact="confirm">Confirm I was there</button></div>` : ""}
       ${w.with.length ? `<p class="w-with small">${ICON.people}<span>With ${w.with.map((p) => `<button type="button" class="who" data-member="${esc(p.id)}">${esc(p.name)}</button>`).join(", ")}</span></p>` : ""}
       <div class="w-actions">
         <button type="button" class="act-btn${w.spotted ? " is-on" : ""}" data-wact="spot" aria-pressed="${w.spotted}" ${w.mine ? "disabled title=\"Your own workout\"" : ""}>${ICON.spot}<span>${w.spotted ? "Spotted" : "Spot"}</span><span class="n">${w.spots || ""}</span></button>
@@ -114,7 +121,21 @@ export function initTrain(ctx) {
     if (b.dataset.scope !== "all" && !signedIn()) return openSignin("Sign in to see your connections' workouts.");
     feed.scope = b.dataset.scope; drawFeedChips(); drawFeed();
   });
+  async function drawConfirmBox() {
+    const box = $("#confirmBox");
+    if (!signedIn()) { box.hidden = true; return; }
+    let r; try { r = await api.toConfirm(); } catch (_e) { box.hidden = true; return; }
+    r.workouts.forEach((w) => extraItems.set(w.id, w));
+    const n = r.workouts.length + r.results;
+    box.hidden = !n;
+    if (!n) return;
+    box.innerHTML = `<div class="confirm-head">${ICON.check}<div><h2 class="h3">${n} thing${n === 1 ? "" : "s"} to confirm</h2><p class="small muted">Confirming tells the leaderboards you saw it. Only confirm what you were there for.</p></div></div>
+      <ul class="confirm-list">${r.workouts.map((w) => `<li data-wid="${esc(w.id)}"><span><b>${esc(w.author.name)}</b> tagged you on <button type="button" class="link-btn" data-wact="open">${esc(w.title)}</button> <span class="muted">· ${esc(dayLabel(w.done_on))}</span></span><button type="button" class="btn btn-primary btn-sm" data-wact="confirm">Confirm</button></li>`).join("")}
+      ${r.results ? `<li><span><b>${r.results}</b> Test Day result${r.results === 1 ? "" : "s"} waiting for a witness</span><a class="btn btn-secondary btn-sm" href="#mine">Review</a></li>` : ""}</ul>`;
+  }
+  $("#confirmBox").addEventListener("click", onWorkoutClick);
   async function drawFeed() {
+    drawConfirmBox();
     const el = $("#feedList");
     if (!feed.items.length) el.innerHTML = `<li class="empty"><p class="muted">Loading the feed…</p></li>`;
     try { feed.items = (await api.feed(feed.scope)).workouts; } catch (err) { el.innerHTML = emptyBox("Couldn't load the feed", esc(err.reason || err.message)); return; }
@@ -141,31 +162,45 @@ export function initTrain(ctx) {
       <a class="btn btn-secondary btn-sm" href="#you">See my progress</a>`;
   }
 
+  const lb = { kind: "maxes", event: "total", metric: "volume_bw", sex: "", gym: "" };
   async function drawBoards() {
-    chipRow($("#lbMetric"), BOARDS.map((b) => [b.id, b.name]), feed.metric, "data-metric");
-    chipRow($("#lbFilter"), [["all|", "Everyone"], ["all|female", "Women"], ["all|male", "Men"], ["connections|", "Connections"]], `${feed.lbScope}|${feed.sex}`, "data-lbf");
-    const b = BOARDS.find((x) => x.id === feed.metric);
+    chipRow($("#lbKind"), BOARD_KINDS.map((k) => [k.id, k.name]), lb.kind, "data-kind");
+    const kind = BOARD_KINDS.find((k) => k.id === lb.kind);
+    $("#lbBlurb").textContent = kind.blurb;
+    const metrics = lb.kind === "maxes" ? [["total", "Total"], ...TEST_EVENTS.map((e) => [e.id, e.name])]
+      : lb.kind === "week" ? [["volume_bw", "Lifted"], ["km", "Distance"], ["count", "Workouts"]]
+      : lb.kind === "consistency" ? [] : BOARDS.map((b) => [b.id, b.name]);
+    chipRow($("#lbMetric"), metrics, lb.kind === "maxes" ? lb.event : lb.metric, "data-metric");
+    $("#lbMetric").hidden = !metrics.length;
+    chipRow($("#lbFilter"), [["", "Everyone"], ["female", "Women"], ["male", "Men"]], lb.sex, "data-sex");
     const el = $("#lbList");
+    if (lb.kind === "connections" && !signedIn()) { el.innerHTML = `<li class="empty"><h3>Sign in to compare with your connections</h3><button type="button" class="btn btn-primary" data-open-signin>Sign in</button></li>`; $("#lbGym").hidden = true; return; }
     el.innerHTML = `<li class="muted small">Loading…</li>`;
     let r;
-    try { r = await api.leaderboard(feed.metric, feed.sex, feed.lbScope); } catch (err) { el.innerHTML = `<li class="form-error">${esc(err.reason || err.message)}</li>`; return; }
-    const fmt = (v) => feed.metric === "volume_bw" ? `${fmtNum(v)}× bw` : feed.metric === "km" ? km2(v) : feed.metric === "minutes" ? fmtMinutes(v) : String(v);
-    $("#lbBlurb").textContent = `${b.blurb}, Monday to Sunday (week of ${new Date(r.week_start + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}). Only workouts shared with Everyone count${feed.lbScope === "connections" ? ", plus connections-only ones on this board" : ""}.`;
-    const mine = r.rows.find((x) => x.me);
+    try { r = await api.leaderboard(lb.kind, { event: lb.event, metric: lb.metric, sex: lb.sex, gym: lb.gym }); } catch (err) { el.innerHTML = `<li class="form-error">${esc(err.reason || err.message)}</li>`; return; }
+    const gymSel = $("#lbGym");
+    gymSel.hidden = lb.kind !== "maxes" || !(r.gyms || []).length;
+    if (!gymSel.hidden) gymSel.innerHTML = `<option value="">All gyms</option>` + r.gyms.map((g) => `<option ${g === lb.gym ? "selected" : ""}>${esc(g)}</option>`).join("");
+    const m = lb.kind === "maxes" ? lb.event : lb.metric;
+    const fmt = (x) => {
+      if (lb.kind === "maxes") return m === "mile" ? fmtMile(x.sec) : `${fmtNum(x.ratio)}× bw · ${mass(x.kg)}`;
+      if (lb.kind === "consistency") return `${x.value} day${x.value === 1 ? "" : "s"}`;
+      return m === "volume_bw" ? `${fmtNum(x.value)}× bw` : m === "km" ? km2(x.value) : m === "minutes" ? fmtMinutes(x.value) : String(x.value);
+    };
+    const verifiedBoard = lb.kind === "maxes" || lb.kind === "week";
     el.innerHTML = r.rows.length ? r.rows.slice(0, 50).map((x, i) => `<li class="lb-row${x.me ? " is-me" : ""}">
-        <span class="rank">${x.value > 0 ? i + 1 : "–"}</span>${avatar(x.member, "sm")}
-        <span class="lb-name"><button type="button" class="who" data-member="${esc(x.member.id)}">${x.me ? "You" : esc(x.member.name)}</button>${x.member.level ? ` ${lvDot(x.member.level)}` : ""}${x.sample ? ` <span class="pill pill-xs">Sample</span>` : ""}</span>
-        <span class="lb-val">${x.noWeight && x.me ? `<button type="button" class="link-btn" data-open-profile>Add bodyweight</button>` : esc(fmt(x.value))}</span></li>`).join("")
-      : `<li class="empty"><h3>No one on this board yet</h3><p class="muted small">Log a workout this week to take first place.</p></li>`;
-    if (signedIn() && !mine) el.insertAdjacentHTML("beforeend", `<li class="lb-row lb-note small muted">You're not on this board yet this week.</li>`);
+        <span class="rank">${x.value > 0 || lb.kind === "maxes" ? i + 1 : "–"}</span>${avatar(x.member, "sm")}
+        <span class="lb-name"><button type="button" class="who" data-member="${esc(x.member.id)}">${x.me ? "You" : esc(x.member.name)}</button>${x.member.level ? ` ${lvDot(x.member.level)}` : ""}${verifiedBoard ? `<span class="v-tick" title="Verified">${ICON.check}</span>` : ""}${x.sample ? ` <span class="pill pill-xs">Sample</span>` : ""}${lb.kind === "maxes" && x.gym && !lb.gym ? `<span class="lb-gym small muted">${esc(x.gym)}</span>` : ""}</span>
+        <span class="lb-val">${x.noWeight && x.me ? `<button type="button" class="link-btn" data-open-profile>Add bodyweight</button>` : esc(fmt(x))}</span></li>`).join("")
+      : `<li class="empty"><h3>No one here yet</h3><p class="muted small">${lb.kind === "maxes" ? "Results show up after a Test Day. Post one from the board: pick Test day as the focus." : lb.kind === "week" ? "Train with someone, tag them, and ask them to confirm." : "Log a workout to get on the board."}</p>${lb.kind === "maxes" ? `<button type="button" class="btn btn-secondary btn-sm" data-post-testday>Post a Test Day</button>` : ""}</li>`;
+    const mine = r.rows.find((x) => x.me);
+    if (signedIn() && !mine && r.rows.length) el.insertAdjacentHTML("beforeend", `<li class="lb-row lb-note small muted">${lb.kind === "maxes" ? "You're not on this board yet. Go to a Test Day to get a verified result." : lb.kind === "week" ? "None of your workouts this week are confirmed yet." : "You're not on this board yet."}</li>`);
   }
-  $("#lbMetric").addEventListener("click", (e) => { const b = e.target.closest("[data-metric]"); if (b) { feed.metric = b.dataset.metric; drawBoards(); } });
-  $("#lbFilter").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-lbf]"); if (!b) return;
-    const [scope, sex] = b.dataset.lbf.split("|");
-    if (scope === "connections" && !signedIn()) return openSignin("Sign in to compare with your connections.");
-    feed.lbScope = scope; feed.sex = sex; drawBoards();
-  });
+  $("#lbKind").addEventListener("click", (e) => { const b = e.target.closest("[data-kind]"); if (b) { lb.kind = b.dataset.kind; drawBoards(); } });
+  $("#lbMetric").addEventListener("click", (e) => { const b = e.target.closest("[data-metric]"); if (!b) return; if (lb.kind === "maxes") lb.event = b.dataset.metric; else lb.metric = b.dataset.metric; drawBoards(); });
+  $("#lbFilter").addEventListener("click", (e) => { const b = e.target.closest("[data-sex]"); if (b) { lb.sex = b.dataset.sex; drawBoards(); } });
+  $("#lbGym").addEventListener("change", (e) => { lb.gym = e.target.value; drawBoards(); });
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-post-testday]")) ctx.openPost(null, { testDay: true }); });
 
   function drawChallenges() {
     const el = $("#chList");
@@ -192,6 +227,12 @@ export function initTrain(ctx) {
     if (act === "open") return openWorkout(w);
     if (act === "focus") return $("#wcText").focus();
     if (!signedIn()) return openSignin(act === "spot" ? "Sign in to spot this workout." : "");
+    if (act === "confirm") {
+      b.disabled = true;
+      try { await api.confirmWorkout(w.id); toast(`Confirmed. ${w.author.name}'s workout now counts as verified.`); await refreshAll(); if ($("#workoutSheet").open) openWorkout(findW(w.id) || w); }
+      catch (err) { toast(err.reason || err.message); b.disabled = false; }
+      return;
+    }
     if (act === "report") return openReportFor([["workout", w.id, "This workout"], ["user", w.author.id, `The member, ${w.author.name}`]]);
     if (act === "delete") {
       if (!(await confirmBox("Delete this workout?", "It comes off your log, your charts and the feed. Stats it raised stay as they are.", "Delete"))) return;
@@ -571,11 +612,35 @@ export function initTrain(ctx) {
   document.addEventListener("spotme:messages", () => { if ($("#msgSheet").open) drawThread(); else ctx.refreshCounts(); if (location.hash === "#people") drawInbox(); });
 
   /* ════════════ moderator queue ════════════ */
+  async function drawModFlags() {
+    let r; try { r = await api.modFlags(); } catch (_e) { $("#modFlagsWrap").hidden = true; return; }
+    r.workouts.forEach((w) => extraItems.set(w.id, w));
+    const EV = Object.fromEntries(TEST_EVENTS.map((e) => [e.id, e.name]));
+    $("#modFlagsWrap").hidden = !(r.workouts.length + r.results.length);
+    $("#modFlags").innerHTML = [
+      ...r.workouts.map((w) => `<li class="card mod-card" data-flag="workout" data-fid="${esc(w.id)}"><div class="s-top"><span class="pill pill-brand">Workout</span><span class="grow"></span><span class="small muted">${esc(dayLabel(w.done_on))}</span></div>
+        <p class="s-focus">${esc(w.title)} · <button type="button" class="who" data-member="${esc(w.author.id)}">${esc(w.author.name)}</button></p>
+        <p class="small">${(w.flags || []).map((f) => esc(flagLabel(f, unit()))).join("; ")}.</p>${exList(w, 4)}
+        <div class="row"><button type="button" class="btn btn-primary btn-sm" data-clear="1">Looks real: count it</button><button type="button" class="btn btn-secondary btn-sm" data-clear="0">Keep it off the boards</button></div></li>`),
+      ...r.results.map((x) => `<li class="card mod-card" data-flag="result" data-fid="${esc(x.id)}"><div class="s-top"><span class="pill pill-brand">Test Day result</span><span class="grow"></span><span class="small muted">${esc(x.gym)}</span></div>
+        <p class="s-focus"><button type="button" class="who" data-member="${esc(x.member.id)}">${esc(x.member.name)}</button>: ${esc(EV[x.event])} ${esc(x.event === "mile" ? fmtMile(x.value) : mass(x.value))} at ${esc(mass(x.bodyweight_kg))} bodyweight</p>
+        <p class="small muted">Witnessed by ${esc(x.confirmed_by.name)}. Far past elite for that bodyweight: a typo, or something to double-check.</p>
+        <div class="row"><button type="button" class="btn btn-primary btn-sm" data-clear="1">Looks real: count it</button><button type="button" class="btn btn-secondary btn-sm" data-clear="0">Don't count it</button></div></li>`),
+    ].join("");
+  }
+  $("#modFlags").addEventListener("click", async (e) => {
+    const who = e.target.closest("[data-member]"); if (who) return openMember(who.dataset.member);
+    const b = e.target.closest("[data-clear]"); if (!b) return;
+    const li = b.closest("[data-fid]"); b.disabled = true;
+    try { await api.modClear(li.dataset.flag, li.dataset.fid, b.dataset.clear === "1"); toast(b.dataset.clear === "1" ? "Cleared: it counts." : "Kept off the boards."); await drawModFlags(); }
+    catch (err) { toast(err.reason || err.message); b.disabled = false; }
+  });
   async function drawMod() {
     const el = $("#modList");
     const isMod = me() && me().role === "moderator";
-    $("#modNo").hidden = isMod; el.hidden = !isMod;
-    if (!isMod) return;
+    $("#modNo").hidden = isMod; el.hidden = !isMod; $("#modReportsHead").hidden = !isMod;
+    if (!isMod) { $("#modFlagsWrap").hidden = true; return; }
+    drawModFlags();
     el.innerHTML = `<li class="muted small">Loading…</li>`;
     let r; try { r = await api.modReports(); } catch (err) { el.innerHTML = `<li class="form-error">${esc(err.reason || err.message)}</li>`; return; }
     const KIND = { session: "Session", user: "Member", lifter: "Member", workout: "Workout", comment: "Comment", message: "Message" };
@@ -606,6 +671,70 @@ export function initTrain(ctx) {
     } catch (err) { toast(err.reason || err.message); b.disabled = false; }
   });
 
+  /* ════════════ Test Day results (in My sessions) ════════════ */
+  async function drawTestDays() {
+    const wrap = $("#testDaysWrap");
+    if (!signedIn()) { wrap.hidden = true; return; }
+    let r; try { r = await api.testDays(); } catch (_e) { wrap.hidden = true; return; }
+    wrap.hidden = !r.testDays.length;
+    const u = unit(), EV = Object.fromEntries(TEST_EVENTS.map((e) => [e.id, e.name]));
+    const val = (x) => (x.event === "mile" ? fmtMile(x.value) : mass(x.value, u));
+    const STATUS = { pending: ["Waiting for a witness", ""], confirmed: ["Confirmed", "pill-ok"], flagged: ["With a moderator", ""], rejected: ["Not counted", ""] };
+    $("#testDays").innerHTML = r.testDays.map((t) => `<li class="card td-card" data-td="${esc(t.id)}">
+      <div class="s-top"><span class="pill pill-brand">Test Day</span>${t.sample ? `<span class="pill">Sample</span>` : ""}<span class="grow"></span><span class="small muted">${esc(whenLabel(t.date, t.start_min))}</span></div>
+      <p class="s-focus">${esc(t.gym)} · hosted by ${t.mine ? "you" : esc(t.host.name)}</p>
+      ${t.attendees.map((a) => {
+        const rs = t.results.filter((x) => x.lifter_id === a.id);
+        return `<div class="td-person"><p class="td-name">${lvDot(a.level)}<b>${a.me ? "You" : esc(a.name)}</b></p>
+          ${rs.length ? `<ul class="td-results">${rs.map((x) => `<li data-rid="${esc(x.id)}"><span>${esc(EV[x.event])} <b>${esc(val(x))}</b> <span class="muted small">@ ${esc(mass(x.bodyweight_kg, u))} bw</span></span>
+            <span class="td-st"><span class="pill ${STATUS[x.status][1]}">${STATUS[x.status][0]}${x.confirmed_by && x.status === "confirmed" ? ` · ${esc(x.confirmed_by.name)}` : ""}</span>
+            ${x.can_confirm ? `<button type="button" class="btn btn-primary btn-sm" data-tdact="confirm">I saw it</button>` : ""}${x.can_remove ? `<button type="button" class="icon-btn" data-tdact="remove" aria-label="Remove">✕</button>` : ""}</span></li>`).join("")}</ul>`
+            : `<p class="small muted">No results yet.</p>`}</div>`;
+      }).join("")}
+      ${t.mine ? `<form class="td-form" data-tdform novalidate>
+        <p class="label">Add a result</p>
+        <div class="td-grid">
+          <label><span class="small-label">Who</span><select class="field" name="lifter">${t.attendees.map((a) => `<option value="${esc(a.id)}">${a.me ? "You" : esc(a.name)}</option>`).join("")}</select></label>
+          <label><span class="small-label">Event</span><select class="field" name="event">${TEST_EVENTS.map((e) => `<option value="${e.id}">${esc(e.name)}</option>`).join("")}</select></label>
+          <label><span class="small-label" data-vlabel>Best single (${u})</span><input class="field" name="value" inputmode="decimal" autocomplete="off"></label>
+          <label><span class="small-label">Weigh-in (${u})</span><input class="field" name="bw" type="number" inputmode="decimal" step="any"></label>
+        </div>
+        <p class="form-error" data-tderr role="alert"></p>
+        <button type="submit" class="btn btn-brand btn-sm">Add result</button>
+        <p class="small muted">You can't confirm results you enter: another attendee does. Your own results need someone else too.</p>
+      </form>` : ""}
+    </li>`).join("");
+  }
+  $("#testDays").addEventListener("change", (e) => {
+    if (e.target.name !== "event") return;
+    const f = e.target.closest("form"); f.querySelector("[data-vlabel]").textContent = e.target.value === "mile" ? "Time (m:ss)" : `Best single (${unit()})`;
+    f.querySelector("[name=value]").placeholder = e.target.value === "mile" ? "6:45" : "";
+  });
+  $("#testDays").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, err = f.querySelector("[data-tderr]"), u = unit(); err.textContent = "";
+    const event = f.event.value, raw = f.value.value.trim();
+    const value = event === "mile" ? parseMile(raw) : raw === "" ? NaN : round1(toKg(raw, u));
+    if (event === "mile" && !value) { err.textContent = "Write the mile like 6:45."; return; }
+    const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+    try {
+      await api.recordResult(f.closest("[data-td]").dataset.td, { lifter_id: f.lifter.value, event, value, bodyweight_kg: f.bw.value === "" ? NaN : round1(toKg(f.bw.value, u)) });
+      toast(LIVE ? "Result added. Another attendee needs to confirm it." : "Result added. A sample attendee will confirm it in a moment.");
+      await drawTestDays();
+    } catch (e2) { err.textContent = e2.reason || e2.message; btn.disabled = false; }
+  });
+  $("#testDays").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-tdact]"); if (!b) return;
+    const id = b.closest("[data-rid]").dataset.rid;
+    b.disabled = true;
+    try {
+      if (b.dataset.tdact === "confirm") { const r = await api.confirmResult(id); toast(r.status === "flagged" ? "Confirmed. It's far past elite, so a moderator takes a look before it counts." : "Confirmed. It counts on Verified maxes."); }
+      else { await api.removeResult(id); toast("Removed."); }
+      await drawTestDays(); ctx.refreshCounts();
+    } catch (err) { toast(err.reason || err.message); b.disabled = false; }
+  });
+  document.addEventListener("spotme:results", () => { if (location.hash === "#mine") drawTestDays(); });
+
   /* ════════════ the + button: log or post ════════════ */
   function openCreate() { if (!signedIn()) return openSignin(); openSheet("createSheet"); }
   $("#createSheet").addEventListener("click", (e) => {
@@ -631,5 +760,5 @@ export function initTrain(ctx) {
   }
   async function onSignChange() { prog.items = null; feed.items = []; if (!signedIn() && feed.scope !== "all") feed.scope = "all"; await loadProgress(); }
 
-  return { show, openLog, openCreate, memberExtra, drawInbox, onSignChange, refreshAll };
+  return { show, openLog, openCreate, memberExtra, drawInbox, onSignChange, refreshAll, drawTestDays };
 }

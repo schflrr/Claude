@@ -6,8 +6,8 @@ export function makeDb(seed = {}, users = {}) {
   for (const [k, v] of Object.entries(seed)) tables[k] = v.map((r) => ({ ...r }));
   const T = (n) => (tables[n] ??= []);
   let n = 0;
-  const DEFAULTS = { lift_reports: { status: "open", details: "" }, lifters: { email_ok: true, banned_at: null, sex: null, stats: {}, contact: "", role: "member" }, lift_connections: { note: "" }, workouts: { hidden_at: null, with_ids: [], prs: [], gym: "", notes: "" }, workout_comments: { hidden_at: null }, lift_messages: { read_at: null } }; // column defaults from schema.sql
-  const UNIQUE = { sent_messages: ["kind", "ref"], lift_reports: ["reporter_id", "subject_type", "subject_id"], lift_partners: ["session_id", "lifter_id"], lift_connections: ["requester_id", "addressee_id"], workout_spots: ["workout_id", "lifter_id"] };
+  const DEFAULTS = { lift_reports: { status: "open", details: "" }, lifters: { email_ok: true, banned_at: null, sex: null, stats: {}, contact: "", role: "member" }, lift_connections: { note: "" }, workouts: { hidden_at: null, with_ids: [], prs: [], flags: [], cleared_at: null, rejected_at: null, gym: "", notes: "" }, test_results: { status: "pending", confirmed_by: null }, workout_comments: { hidden_at: null }, lift_messages: { read_at: null } }; // column defaults from schema.sql
+  const UNIQUE = { sent_messages: ["kind", "ref"], lift_reports: ["reporter_id", "subject_type", "subject_id"], lift_partners: ["session_id", "lifter_id"], lift_connections: ["requester_id", "addressee_id"], workout_spots: ["workout_id", "lifter_id"], workout_confirms: ["workout_id", "lifter_id"] };
   const from = (name) => {
     const q = { op: "select", filters: [], patch: null, rows: null, single: false, maybe: false, count: false, head: false, order: null };
     const b = {
@@ -89,7 +89,7 @@ export function makeDb(seed = {}, users = {}) {
       // deleting the auth user cascades to everything that references the member (schema.sql: on delete cascade)
       admin: { deleteUser: async (id) => {
         const refs = { lifters: ["id"], lift_sessions: ["host_id"], lift_partners: ["lifter_id"], lift_connections: ["requester_id", "addressee_id"], lift_messages: ["sender_id", "recipient_id"],
-          lift_reports: ["reporter_id"], workouts: ["lifter_id"], workout_spots: ["lifter_id"], workout_comments: ["lifter_id"] };
+          lift_reports: ["reporter_id"], workouts: ["lifter_id"], workout_spots: ["lifter_id"], workout_comments: ["lifter_id"], workout_confirms: ["lifter_id"], test_results: ["lifter_id"] };
         for (const [t, cols] of Object.entries(refs)) tables[t] = T(t).filter((r) => !cols.some((c) => r[c] === id));
         const sids = new Set(T("lift_sessions").map((s) => s.id)), wids = new Set(T("workouts").map((w) => w.id));
         tables.lift_partners = T("lift_partners").filter((p) => sids.has(p.session_id));

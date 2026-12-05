@@ -2,7 +2,7 @@
    Data comes from js/api.js (live or demo); the rules from js/levels.js. Everything typed by members
    reaches the page as text (esc / textContent), never as markup. */
 
-import { LEVELS, FOCUS, LIMITS, OPEN_TO, levelById, isNear, fmtTime, whenLabel, upcoming, matches, openCounts, ymdIn, canJoinOpenTo } from "./levels.js";
+import { LEVELS, FOCUS, LIMITS, OPEN_TO, TEST_DAY, levelById, isNear, fmtTime, whenLabel, upcoming, matches, openCounts, ymdIn, canJoinOpenTo } from "./levels.js";
 import { SEXES, STANDARDS, assess, parseMile, fmtMile, toKg, fromKg, round1, bodyFatLabel } from "./standards.js";
 import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js";
 import { initTrain } from "./train.js";
@@ -124,6 +124,7 @@ import { initTrain } from "./train.js";
       <div class="s-top">
         <span class="badge ${l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name}</span>
         ${s.mine ? `<span class="pill">Your session</span>` : s.joined ? `<span class="pill pill-ok">Joined</span>` : ""}
+        ${s.focus === TEST_DAY ? `<span class="pill pill-brand">Test Day · verified results</span>` : ""}
         ${s.open_to && s.open_to !== "everyone" ? `<span class="pill pill-brand">${esc((OPEN_TO.find((o) => o.id === s.open_to) || {}).name)}</span>` : ""}
         ${s.sample ? `<span class="pill">Sample</span>` : ""}
         ${s.mine ? "" : `<button type="button" class="icon-btn" data-act="report" aria-label="Report this session or host">Report</button>`}
@@ -165,6 +166,7 @@ import { initTrain } from "./train.js";
     $("#mineCards").innerHTML = mine.length ? mine.map(card).join("") :
       `<li class="empty"><h3>Nothing booked yet</h3><p class="muted small">Join a session from the board, or post your own.</p><a class="btn btn-primary" href="#board">Go to the board</a></li>`;
     $("#feedBox").hidden = !LIVE;
+    train.drawTestDays();
   }
 
   /* ════════════ actions on cards ════════════ */
@@ -249,16 +251,25 @@ import { initTrain } from "./train.js";
     $("#pDays").querySelectorAll("[data-day]").forEach((x) => { const on = x === c; x.setAttribute("aria-checked", on); x.setAttribute("aria-pressed", on); });
     post.day = c.dataset.day; drawTimes();
   });
-  $("#pPartners").innerHTML = [1, 2, 3, 4].map((n) => `<button type="button" role="radio" data-n="${n}" aria-pressed="false" aria-checked="false" aria-label="${n} partner${n > 1 ? "s" : ""}">${n}</button>`).join("");
+  const drawPartnerStepper = () => {
+    const opts = post.focus === TEST_DAY ? [2, 4, 8, 12] : [1, 2, 3, 4];
+    $("#pPartners").innerHTML = opts.map((n) => `<button type="button" role="radio" data-n="${n}" aria-pressed="false" aria-checked="false" aria-label="${n} partner${n > 1 ? "s" : ""}">${n}</button>`).join("");
+    if (!opts.includes(post.partners)) post.partners = opts.reduce((a, b) => (Math.abs(b - post.partners) < Math.abs(a - post.partners) ? b : a));
+  };
+  drawPartnerStepper();
   const setPartners = (n) => { post.partners = n; $("#pPartners").querySelectorAll("button").forEach((b) => { const on = +b.dataset.n === n; b.setAttribute("aria-pressed", on); b.setAttribute("aria-checked", on); }); };
   $("#pPartners").addEventListener("click", (e) => { const b = e.target.closest("[data-n]"); if (b) setPartners(+b.dataset.n); });
   $("#pFocus").innerHTML = FOCUS.map((f) => `<button type="button" class="chip" role="radio" data-focus="${esc(f)}" aria-pressed="false" aria-checked="false">${esc(f)}</button>`).join("");
-  const setFocus = (f) => { post.focus = f; $("#pFocus").querySelectorAll(".chip").forEach((c) => { const on = c.dataset.focus === f; c.setAttribute("aria-pressed", on); c.setAttribute("aria-checked", on); }); };
+  const setFocus = (f) => {
+    post.focus = f; $("#pFocus").querySelectorAll(".chip").forEach((c) => { const on = c.dataset.focus === f; c.setAttribute("aria-pressed", on); c.setAttribute("aria-checked", on); });
+    drawPartnerStepper(); setPartners(post.partners);
+    $("#pFocusHint").textContent = f === TEST_DAY ? "A Test Day: weigh everyone in, then record each best single (and the mile) from My sessions once it starts. Another attendee confirms each result, and confirmed results go on the Verified maxes board." : "";
+  };
   $("#pFocus").addEventListener("click", (e) => { const c = e.target.closest("[data-focus]"); if (c) setFocus(c.dataset.focus); });
   const noteCount = () => { const n = $("#pNote").value.length; const c = $("#pNoteCount"); c.textContent = `${n}/${LIMITS.note}`; c.classList.toggle("is-over", n > LIMITS.note); };
   $("#pNote").addEventListener("input", noteCount);
 
-  function openPost(s) {
+  function openPost(s, opts = {}) {
     if (!signedIn()) return openSignin("Sign in to post a session.");
     if (!s) {
       const open = upcoming(state.sessions).find((x) => x.mine);
@@ -274,8 +285,10 @@ import { initTrain } from "./train.js";
     $("#pGym").value = s ? s.gym : "";
     drawDays(s ? s.date : ymdIn(new Date(), viewerTz));
     drawTimes(s ? s.start_min : undefined);
-    setPartners(s ? s.partners_wanted : 1);
+    post.partners = s ? s.partners_wanted : 1;
     setFocus(s ? s.focus : "");
+    setPartners(s ? s.partners_wanted : post.partners);
+    if (!s && opts.testDay) { setFocus(TEST_DAY); setPartners(8); }
     $("#pNote").value = s ? s.note : ""; noteCount();
     setOpenTo(s ? s.open_to || "everyone" : "everyone");
     drawStatsHint();
@@ -571,7 +584,7 @@ import { initTrain } from "./train.js";
 
   /* ════════════ the training side (js/train.js) ════════════ */
   const train = initTrain({
-    $, esc, initials, toast, openSheet, closeSheet, confirmBox, openSignin, openProfile, openMember, openReportFor, openPost: () => openPost(),
+    $, esc, initials, toast, openSheet, closeSheet, confirmBox, openSignin, openProfile, openMember, openReportFor, openPost: (s, o) => openPost(s || undefined, o),
     getMe: () => state.me, setMe: (m) => { state.me = m; }, refreshCounts: () => drawPeople(),
   });
 

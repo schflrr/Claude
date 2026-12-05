@@ -11,7 +11,9 @@ export const LEVELS = [
   { id: "elite", name: "Elite", plate: "red", blurb: "Competing or close to competitive" },
 ];
 
-export const FOCUS = ["Push", "Pull", "Legs", "Upper", "Lower", "Full body", "Powerlifting", "Olympic lifts", "Arms & shoulders"];
+export const FOCUS = ["Push", "Pull", "Legs", "Upper", "Lower", "Full body", "Powerlifting", "Olympic lifts", "Arms & shoulders", "Test day"];
+/** A Test Day is a meetup where the host records everyone's best single lift (and mile) and another attendee confirms it. */
+export const TEST_DAY = "Test day";
 
 /** Who a session is open to. Women-only and men-only sessions check the joiner's profile. */
 export const OPEN_TO = [
@@ -22,7 +24,7 @@ export const OPEN_TO = [
 /** Can someone with this profile sex join? Everyone-sessions: yes. Others need a matching sex on the profile. */
 export const canJoinOpenTo = (openTo, sex) => !openTo || openTo === "everyone" || (OPEN_TO.find((o) => o.id === openTo) || {}).sex === sex;
 
-export const LIMITS = { gym: 60, note: 160, name: 40, reason: 280, partnersMin: 1, partnersMax: 4, daysAhead: 60 };
+export const LIMITS = { gym: 60, note: 160, name: 40, reason: 280, partnersMin: 1, partnersMax: 4, testDayMax: 12, daysAhead: 60 };
 
 export const levelIndex = (id) => LEVELS.findIndex((l) => l.id === id);
 export const levelById = (id) => LEVELS.find((l) => l.id === id) || null;
@@ -129,7 +131,8 @@ export function checkSession(input, now = new Date()) {
   const focus = String(s.focus ?? "");
   if (!FOCUS.includes(focus)) return { ok: false, reason: "Pick a training focus.", field: "focus" };
   const partners = Number(s.partners_wanted);
-  if (!Number.isInteger(partners) || partners < LIMITS.partnersMin || partners > LIMITS.partnersMax) return { ok: false, reason: "Partners wanted is 1 to 4.", field: "partners" };
+  const most = focus === TEST_DAY ? LIMITS.testDayMax : LIMITS.partnersMax;
+  if (!Number.isInteger(partners) || partners < LIMITS.partnersMin || partners > most) return { ok: false, reason: `Partners wanted is 1 to ${most}.`, field: "partners" };
   const note = clean(s.note, LIMITS.note);
   if (note.length > LIMITS.note) return { ok: false, reason: `Keep the note under ${LIMITS.note} characters.`, field: "note" };
   for (const [field, text] of [["gym", gym], ["note", note]]) {
