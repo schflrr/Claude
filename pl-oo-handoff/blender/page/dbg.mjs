@@ -1,0 +1,15 @@
+import fs from "node:fs"; import path from "node:path"; import http from "node:http";
+import { createRequire } from "node:module"; import { spawnSync } from "node:child_process";
+const here = path.dirname(new URL(import.meta.url).pathname);
+const roots = { "/c/": here, "/vendor/": "/home/user/arzateruben22/claude/kits/cinema/vendor" };
+const server = http.createServer((req, res) => { const u = decodeURIComponent(req.url.split("?")[0]); let f = u === "/" ? path.join(here, "index.html") : null;
+  for (const [k, d] of Object.entries(roots)) if (u.startsWith(k)) f = path.join(d, u.slice(k.length));
+  if (!f || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { "Content-Type": f.endsWith(".js") ? "text/javascript" : "text/html" }); fs.createReadStream(f).pipe(res); });
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const pwDir = path.dirname(spawnSync("npm", ["root", "-g"], { encoding: "utf8" }).stdout.trim());
+const { chromium } = createRequire(path.join(pwDir, "x.js"))("playwright");
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } }); page.on("pageerror", (e) => console.error("pageerror", e.message));
+await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForFunction(() => window.READY === true, null, { timeout: 240000 });
+for (const t of process.argv.slice(2)) console.log(t, JSON.stringify(await page.evaluate((t) => window.P.dbg(+t), t), (k, v) => typeof v === "number" ? +v.toFixed(5) : v));
+await browser.close(); server.close();
