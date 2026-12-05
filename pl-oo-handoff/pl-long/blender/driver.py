@@ -9,6 +9,7 @@ ENV = {"SPP": "12", "RES": "1.0", "DEVICE": "OPTIX"}
 # the queue: heaviest chapters first so the tail is short; 107-109 together (the end card reuses frame 16199); 0-1 wait for the voice-over
 w = lambda b: 2 if 76 <= b <= 98 or 52 <= b <= 66 else 1
 items = [[b] for b in sorted(set(range(2, 107)), key=lambda b: -w(b))] + [[107, 108, 109]]
+if os.environ.get("VO"): items.append([0, 1])   # the cold open (captions match the voice-over script)
 have = lambda b: os.path.exists(f"{SEG}/B{b:03d}.mp4")
 lock = threading.Lock(); claimed = set()
 def pop(n=1):   # up to n queue items as one job, so a pod keeps working through its whole share even if this driver dies
