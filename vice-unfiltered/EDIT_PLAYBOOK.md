@@ -101,6 +101,12 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   shows the first 3 above the title: streamer tag first (POV streamer), then any campaign-required tags
   (Emiru: `#fortnitecreative #uefn`), then one or two tags for the moment (game, topic, animal, team), `#shorts` last.
   Tag only people and things actually in the clip, nothing off-topic for reach, and never more than 15 hashtags.
+- **Clickbait titles (owner, 2026-12-05):** every YouTube title and TikTok caption opens with a curiosity gap built
+  from what actually happens: setup… then the twist ("A Monster Truck Ran Over Arthur's Girl in GTA 6… Big Mistake"),
+  a concrete number ("28 MILLION a Second"), or a real quote as the payoff. Name the streamer (no he/she guesses),
+  add "GTA 6" or the game where it fits for search, keep it under about 75 characters, and the thumbnail prompt
+  headline matches the title's hook. Never claim something the clip doesn't show (no invented timings, no edit effects
+  presented as real, nothing negative about the creator or sponsor). Keep the previous title as the backup option.
 - **Emoji in titles and hook boxes (owner, 2026-12-03):** one emoji at most, picked for that moment (👀 sneaking, 🗿 statue,
   🕷️ spider, 😳 a shocking number), and some titles none. 😭 is not the default: at most one clip per creator batch may use
   it, and never two emoji stacked.
