@@ -255,8 +255,8 @@ const CRUMB_TOP = onCrumb(CRUMB.x + 0.0005, CRUMB.z);
 const CRUMB_LEDGE = (() => { let x = CRUMB.x; for (; x < CRUMB.x + 0.008; x += 0.0001) if (crumbY(x + 0.0004, 0.0030) < 0.0035) break; return onCrumb(x, 0.0030); })();
 
 // ---- the drop: a 1.5 mm bead between the runner's edge and the route; its surface dents under a hand
-const DROP = V(-0.0016, 0.00064, 0.00110), DROP_R = 0.00075;
-const dropGeo = new THREE.SphereGeometry(DROP_R, 128, 96), DROP_BASE = dropGeo.attributes.position.array.slice();
+const DROP = V(-0.0016, 0, 0.00110), DROP_R = 0.00075;   // a dome sitting flat on the tile (the lower half is pressed into its base disc)
+const dropGeo = (() => { const g = new THREE.SphereGeometry(DROP_R, 128, 96), P = g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) P.setY(i, 0); g.computeVertexNormals(); return g; })(), DROP_BASE = dropGeo.attributes.position.array.slice();
 const drop = mesh(dropGeo, new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.02, transmission: 1, ior: 1.33, thickness: DROP_R * 1.4,
   envMapIntensity: 1.4, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.02 }), false);
 drop.scale.set(1, 0.86, 1); drop.position.copy(DROP);
@@ -264,7 +264,7 @@ const dentDrop = (worldPt, depth, radius) => {   // push the surface in around w
   const P = dropGeo.attributes.position, loc = drop.worldToLocal(worldPt.clone()), v = V(0, 0, 0), n = V(0, 0, 0);
   for (let i = 0; i < P.count; i++) { v.set(DROP_BASE[i * 3], DROP_BASE[i * 3 + 1], DROP_BASE[i * 3 + 2]); n.copy(v).normalize();
     const d = v.distanceTo(loc), k = depth > 0 ? Math.exp(-((d / radius) ** 2)) : 0; v.addScaledVector(n, -depth * k); P.setXYZ(i, v.x, v.y, v.z); }
-  P.needsUpdate = true; dropGeo.computeVertexNormals(); };
+  P.needsUpdate = true; dropGeo.computeVertexNormals(); drop.userData.dent = [loc.x, loc.y, loc.z, depth, radius]; };
 
 // ---- a dust mite among the runner's edge fibres (about 0.3 mm), pale and slow
 const mite = new THREE.Group(); scene.add(mite);
@@ -337,7 +337,7 @@ const keyMicro = (() => {
 // ---- the figure, and its pale outline at the old size (shown for 2 s after the first shrink)
 const fig = createClay({ height: 1.75 }); scene.add(fig.group);
 const ghost = createClay({ height: 1.75 }); scene.add(ghost.group);
-ghost.group.traverse((o) => { if (o.isMesh) { o.material = new THREE.MeshBasicMaterial({ color: "#f4f2ec", transparent: true, opacity: 0.18, depthWrite: false }); o.castShadow = false; } });
+ghost.group.traverse((o) => { if (o.isMesh) { o.name = "ghost"; o.material = new THREE.MeshBasicMaterial({ color: "#f4f2ec", transparent: true, opacity: 0.18, depthWrite: false }); o.castShadow = false; } });
 ghost.group.visible = false;
 const SIZES = [1.2, 0.15, 0.01905, 0.0024, 0.0003, 0.0000375, 0.0000046, 0.00000057];
 const SHRINK_AT = [9.65, 89.65, 159.65, 229.65, 309.65, 379.65, 434.65], SHRINK_DUR = 0.3;
@@ -402,7 +402,12 @@ const keysAt = (t) => {
 };
 
 // ---- camera helpers
+const _rc = new THREE.Raycaster(), _up = V(0, 1, 0);
+const insideKey = (p) => { const k = keyParts.a, m = k.material, sd = m.side; m.side = THREE.DoubleSide; k.updateMatrixWorld(true);
+  _rc.set(p, _up); _rc.near = 0; _rc.far = 0.01; const n = _rc.intersectObject(k, false).length; m.side = sd; return n % 2 === 1; };
 const aim = (pos, target, fov, fx = 0.5, fy = 0.5, roll = 0) => {
+  pos = pos.clone(); const d0 = pos.distanceTo(target);   // never inside the nickel key (it lies flat; Cycles sees its inside): slide out toward -x
+  for (let i = 0; i < 400 && insideKey(pos); i++) pos.x -= Math.max(2e-9, d0 * 0.01);
   cam.position.copy(pos); cam.fov = fov; cam.up.set(0, 1, 0); cam.lookAt(target);
   const tv = Math.tan(fov * D2R / 2), th = tv * W / H; cam.rotateY(Math.atan((fx - 0.5) * 2 * th)); cam.rotateX(Math.atan((fy - 0.5) * 2 * tv)); if (roll) cam.rotateZ(roll * D2R);
   const d = pos.distanceTo(target); cam.near = Math.max(2e-8, d * 0.02); cam.far = Math.max(30, d * 100); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); return d;
@@ -524,6 +529,8 @@ S[16] = (t, Hh) => {
   const fp = fig.group.position, tg = V(lerp(SEAM_X - 0.001, fp.x, 0.6), lerp(0.0015, fp.y + 0.001, 0.6), 0.0030); shotCam(V(tg.x + 0.0035, tg.y + 0.0040, tg.z + 0.0080), tg, 44, 0.01); };
 
 // dust chapter (0.3 mm): the drop, the squeeze between it and the runner's edge, the stuck hand
+const REACH = 0.00006;
+const DROP_STOP = (() => { const d = V(-0.0018 - DROP.x, 0, 0.0002 - DROP.z).normalize(); return V(DROP.x + d.x * (DROP_R * 0.97 + REACH), 0, DROP.z + d.z * (DROP_R * 0.97 + REACH)); })();
 const SQZ_IN = V(DROP.x - DROP_R - 0.00025, 0, 0.00022), SQZ_MID = V(DROP.x, 0, 0.00018), SQZ_OUT = V(DROP.x + DROP_R + 0.00020, 0, 0.00030);
 S[17] = (t, Hh) => { placeV(Hh, SEAM_E_LIP, -Math.PI / 2 + 0.2, { ...STAND, head: { x: 0.35 } });
   shotCam(rel(SEAM_E_LIP, Hh, 2.6, 1.0, 1.8), V(SEAM_X, -0.0006, 0.0028), 40, 0.004); };
@@ -532,18 +539,19 @@ S[18] = (t, Hh) => { const w = walk(t, 305.5, SEAM_E_LIP, SQZ_IN, Hh); placeV(Hh
 // the hand: pressed in from 263.0 (dimple), stuck from 280.0, free at 309.0
 const hold = (t) => ({ press: sm(263.0, 266.0, t), pull: sm(280.5, 281.2, t), free: sm(308.8, 309.1, t) });
 S[19] = S[20] = S[21] = (t, Hh) => {
-  const w = walk(t, 260.5, SQZ_IN, VL(SQZ_IN, SQZ_MID, 0.45), Hh); const { press, pull, free } = hold(t);
+  const w = walk(t, 260.5, SQZ_IN, DROP_STOP, Hh); const { press, pull, free } = hold(t);
   const twist = t > 300 ? Math.sin((t - 300) * 5) * 0.25 * (1 - free) : 0, lean = t > 300 ? -0.25 * (1 - free) : -0.1 * pull;
   let p = w.p.clone(); if (t > 309.0) { const u = ease((t - 309.0) / 0.8); p = VL(p, VL(SQZ_MID, SQZ_OUT, 0.15), u); }
-  const yaw = Math.PI / 2;
+  const yaw = t > 309.0 ? lerp(Math.atan2(DROP.x - DROP_STOP.x, DROP.z - DROP_STOP.z), Math.PI / 2, ease((t - 309.0) / 0.5)) : w.done ? lerp(w.yaw, Math.atan2(DROP.x - p.x, DROP.z - p.z), sm(w.end, w.end + 0.6, t)) : w.yaw;
   placeV(Hh, p, yaw, w.done ? { armL: { x: -1.5 * press * (1 - free), z: 0.5 - 0.3 * press, e: 0.1 }, armR: { z: 0.42 }, lean, tilt: twist * 0.3, legR: { x: 0.3 * pull * (1 - free) }, legL: { x: -0.2 * pull * (1 - free), k: 0.3 * pull * (1 - free) }, head: { y: -0.4 * press } } : w.pose);
-  const hw = handWorld(-1), dd = hw.distanceTo(DROP) - DROP_R;
+  const hw = handWorld(-1), hl = drop.worldToLocal(hw.clone()), dd = (hl.length() - DROP_R) * 0.9;
   const dent = t > 263 && free < 1 ? Math.max(0, -dd + 0.00002 * press) + 0.000025 * press - 0.00002 * pull * Math.max(0, Math.sin((t - 300) * 5)) : 0;
   dentDrop(hw, dent, 0.00009);
   mite.position.x = -0.0013 + 0.00003 * Math.sin(t * 0.2); mite.rotation.y = 0.6 + 0.2 * Math.sin(t * 0.13);
-  const fp = fig.group.position.clone();
-  if (t < 280) shotCam(V(fp.x - 0.0002, 0.00028, fp.z + 0.0011), V(fp.x + 0.0001, 0.00018, fp.z - 0.00005), 38, 0.0015);
-  else shotCam(V(fp.x + 0.00045, 0.00035, fp.z + 0.0010), V(fp.x - 0.0001, 0.00016, fp.z - 0.0002), 40, 0.0015); };
+  const dir = V(DROP.x - DROP_STOP.x, 0, DROP.z - DROP_STOP.z).normalize(), perp = V(dir.z, 0, -dir.x);   // side-on: hand and water wall in one frame
+  const c = DROP_STOP.clone().addScaledVector(dir, 0.00005); c.y = 0.00015; const gap = (v) => { v.z = Math.max(v.z, 0.00006); return v; };   // never inside the runner
+  if (t < 280) shotCam(gap(c.clone().addScaledVector(perp, 0.00095).addScaledVector(dir, -0.00025).add(V(0, 0.00008, 0))), c.clone().addScaledVector(dir, 0.00008), 38, 0.0015);
+  else shotCam(gap(c.clone().addScaledVector(perp, -0.0008).addScaledVector(dir, -0.0003).add(V(0, 0.00014, 0))), c.clone().addScaledVector(dir, 0.00006), 40, 0.0015); };
 
 // hair chapter (37 um): the hair log, the flake that shades and then lands as a ramp, the climb over
 const P5 = V(SQZ_OUT.x, 0, SQZ_OUT.z), HAIR_W = V(HAIR_X - HAIR_R - 0.000045, 0, MT.z), HAIR_E = V(HAIR_X + HAIR_R + 0.000006, 0, MT.z);
@@ -613,4 +621,4 @@ const frameAt = (t) => {
 };
 window.P = { frame: (i) => frameAt(i / FPS), at: (t) => frameAt(t) };
 window.READY = true;
-window.__S = { scene, cam, fig, THREE, frameAt, keyWorld, CONTACT, TOOTH, MT, LAND, COIN, CRUMB };
+window.__S = { drop, ghost, scene, cam, fig, THREE, frameAt, keyWorld, CONTACT, TOOTH, MT, LAND, COIN, CRUMB };
