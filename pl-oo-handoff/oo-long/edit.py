@@ -31,6 +31,9 @@ CHIPS = [(390.2, 424.8, "Far away"), (222.5, 247.5, "60% of light speed"), (171.
 LABELS = [(178.0, 199.5, "Ship 1", 0.25), (178.0, 199.5, "Ship 2", 0.75)]   # under the two insets in E
 CREDIT = (470.0, 480.0)
 PULSES = [(394.5, 1.0), (397.5, 0.62), (401.5, 0.36), (407.0, 0.17), (414.0, 0.07)]   # arrivals: fainter and further apart (illustration)
+import numpy as _np
+def PIT(sim):   # the plunge's light climbs toward the top of NASA's frame after ~38 s: tilt up with it (measured from the all-sky frames)
+    return float(_np.interp(sim, [30, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58.6], [-8, -6, 0, 14, 30, 45, 52, 58, 64, 70, 76, 80, 84]))
 def shot(t):
     for k, a, b in SHOTS:
         if a <= t < b: return k, a, b
@@ -55,10 +58,10 @@ def sky(t):
     if k == "F4": return "F", 62.0 + (t - a) * 0.18, 180, 0, 0, lerp(80, 70, sm(0, 1, u))
     if k == "G1": return "P", 16.0 + (t - a) * 0.36, 0, -8, 0, 70                                     # through the window
     if k == "G2": return "P", 21.8 + (t - a) * 0.4, 0, lerp(-8, -14, u), 0, lerp(72, 84, sm(0, 1, u))
-    if k == "G3": return "P", 36.0 + (t - a) * (1 / 3), 0, -10, 0, 70                                  # one shot across the crossing (at 349.65)
-    if k == "G4": return "P", 46.0 + (t - a) * 0.2, 0, lerp(-10, -4, u), 0, lerp(80, 90, sm(0, 1, u))
-    if k == "I1": return "P", 48.0 + (t - a) * 0.16, 0, -6, 0, 70
-    if k == "I2": return "P", 50.0 + (t - a) * 0.34, 0, -4, 0, lerp(90, 100, sm(0, 1, u))              # the sky shrinks forward
+    if k == "G3": sim = 36.0 + (t - a) * (1 / 3); return "P", sim, 0, PIT(sim) - 6, 0, 70                                  # one shot across the crossing (at 349.65)
+    if k == "G4": sim = 46.0 + (t - a) * 0.2; return "P", sim, 0, PIT(sim) - 8, 0, lerp(80, 90, sm(0, 1, u))
+    if k == "I1": sim = 48.0 + (t - a) * 0.16; return "P", sim, 0, PIT(sim) - 6, 0, 70
+    if k == "I2": sim = 50.0 + (t - a) * 0.34; return "P", sim, 0, PIT(sim) - 10, 0, lerp(90, 100, sm(0, 1, u))              # the sky shrinks forward
     if k == "J": return "P", 2.0 + (t - a) * 0.12, 0, -14, 0, lerp(30, 48, sm(0, 1, u))                 # pull back: scale
     return None
 def cockpit(t):
