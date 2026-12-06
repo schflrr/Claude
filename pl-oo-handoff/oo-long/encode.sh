@@ -1,0 +1,5 @@
+# Final encode: joins the 3 comp.py final parts, slow push-ins on the still diagram (E) and receiver (H), smooths the thin-ring shimmer at 7:35-7:42 (tmix; trim/tpad undo its 2-frame delay), mixes sound.wav to -16 LUFS.
+set -e; cd /home/user/Claude/pl-oo-handoff/oo-long
+Z="0.025*between(t,170,200)*(t-170)/30+0.03*between(t,390,425)*(t-390)/35"
+ffmpeg -y -v error -f concat -safe 0 -i work/parts.txt -i work/sound.wav -filter_complex "[0:v]tmix=frames=3:weights='1 2 1':enable='between(t,455,461.95)',scale=w='trunc(3840*(1+$Z)/2)*2':h='trunc(2160*(1+$Z)/2)*2':eval=frame:flags=bicubic,crop=3840:2160,trim=start_frame=2,setpts=PTS-STARTPTS,tpad=stop=2:stop_mode=clone,setsar=1,format=yuv420p[v]" -map "[v]" -map 1:a -c:v libx264 -preset medium -b:v 5000k -maxrate 7500k -bufsize 10000k -r 30 -af "loudnorm=I=-16:TP=-2.5:LRA=11,aresample=48000,alimiter=limit=0.7:attack=1:release=50:level=false" -c:a aac -b:a 160k -ar 48000 -shortest -movflags +faststart ../previews/oo-black-hole-long-4k.mp4
+echo ENCDONE
