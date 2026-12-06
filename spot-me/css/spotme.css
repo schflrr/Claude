@@ -516,3 +516,34 @@ details.numbers summary { cursor: pointer; font-size: 13px; color: hsl(var(--mut
 .td-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
 .td-grid label { display: grid; gap: 4px; }
 .td-form .btn { justify-self: start; }
+
+/* ── simpler Home: a short title row, then who's online ── */
+.home-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 20px 12px; }
+.home-top .h2 { min-width: 0; }
+.feed-layout:has(> .feed-side[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.hero { padding-block: 20px 8px; gap: 12px; }
+.hero-tight { padding-block: 20px 8px; gap: 12px; }
+.site-footer { margin-bottom: 0; }
+
+.online-card { display: grid; gap: 14px; }
+.online-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.online-head .h3 { display: inline-flex; align-items: center; gap: 8px; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: hsl(var(--ok)); box-shadow: 0 0 0 4px hsl(var(--ok) / .18); }
+.seg-sm > * { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.online-list { list-style: none; margin: 0; padding: 0 0 2px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.online-list::-webkit-scrollbar { display: none; }
+.online-list > li { flex: none; }
+.on-person { display: grid; justify-items: center; gap: 4px; width: 96px; padding: 6px 2px; border: 0; border-radius: 12px; background: transparent; color: inherit; cursor: pointer; text-align: center; }
+.on-person:hover { background: hsl(var(--muted)); }
+.on-av { position: relative; width: 48px; height: 48px; font-size: 15px; pointer-events: none; }
+.on-av .dot { position: absolute; left: -2px; bottom: -2px; }
+.on-dot { position: absolute; right: -1px; bottom: -1px; width: 13px; height: 13px; border-radius: 50%; background: hsl(var(--ok)); border: 2.5px solid hsl(var(--card)); }
+.st-gym .on-dot { background: hsl(var(--warn)); }
+.st-spot .on-dot { background: hsl(var(--brand)); }
+.st-spot .on-av { box-shadow: 0 0 0 2px hsl(var(--brand)); }
+.is-you .on-av { box-shadow: 0 0 0 2px hsl(var(--foreground) / .5); }
+.on-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/1.2 var(--font-display); }
+.on-line { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.2; color: hsl(var(--muted-foreground)); }
+.st-spot .on-line { color: hsl(var(--brand)); }
+.st-gym .on-line { color: hsl(var(--warn)); }
+.on-sample { display: block; font: 500 9.5px/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }

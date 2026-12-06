@@ -1,10 +1,11 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Spot Me</title>
-<meta name="description" content="Post when and where you're lifting, tag your level, and find partners at a similar level.">
+<meta name="description" content="See who's online and training, log workouts and find a lifting partner at your level.">
 <meta name="theme-color" content="#0e0d0c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,10 +20,10 @@
     <a class="logo" href="#feed"><span class="logo-dot" aria-hidden="true"></span>spot me</a>
     <div class="row" style="--row-gap: 8px">
       <nav class="tabs" aria-label="Views">
-        <a href="#feed" data-view="feed" aria-current="page">Feed</a>
+        <a href="#feed" data-view="feed" aria-current="page">Home</a>
         <a href="#board" data-view="board" data-also="mine">Sessions</a>
-        <a href="#you" data-view="you">Progress</a>
         <a href="#people" data-view="people">People <span class="tab-count" id="reqCount" hidden></span></a>
+        <a href="#you" data-view="you">You</a>
         <a href="#mod" data-view="mod" data-mod-tab hidden>Moderate</a>
       </nav>
       <button type="button" class="btn btn-secondary btn-sm acct-btn" id="acctBtn">Sign in</button>
@@ -36,11 +37,19 @@
 
   <!-- ═══ FEED ═══ -->
   <section id="view-feed" data-view-panel="feed">
-    <div class="hero hero-tight gutter container">
-      <p class="eyebrow">Training feed</p>
-      <h1 class="hero-title">Lift. Log it.<br>Get spotted.</h1>
-      <p class="lede">Log what you did. Connections give it a Spot and comment, and new bests update your stats and level.</p>
-      <div class="row"><button type="button" class="btn btn-brand" data-log>+ Log a workout</button><a class="btn btn-secondary" href="#board">Find a partner</a></div>
+    <div class="home-top gutter container">
+      <h1 class="h2">Who's training</h1>
+      <button type="button" class="btn btn-brand btn-sm" data-log>+ Log workout</button>
+    </div>
+    <div class="gutter container">
+      <section class="card online-card" aria-labelledby="onlineHead">
+        <div class="online-head">
+          <h2 class="h3" id="onlineHead"><span class="live-dot" aria-hidden="true"></span>Online now <span class="muted small" id="onlineCount"></span></h2>
+          <div class="seg seg-sm" id="myStatus" role="group" aria-label="Your status"></div>
+        </div>
+        <ul class="online-list" id="onlineList"></ul>
+        <p class="small muted" id="onlineNote" hidden>Live list needs people signed in to Claude with access to this page. Sample members show for now.</p>
+      </section>
     </div>
     <div class="gutter container feed-layout">
       <aside class="feed-side"><div class="card week-card" id="weekCard"></div></aside>
@@ -52,7 +61,6 @@
         </div>
         <div id="feedPane">
           <div class="card confirm-box" id="confirmBox" hidden></div>
-          <div class="chip-row" id="feedScope" role="toolbar" aria-label="Whose workouts"></div>
           <ul class="cards" id="feedList"></ul>
         </div>
         <div id="boardsPane" hidden>
@@ -83,17 +91,11 @@
   <section id="view-board" data-view-panel="board" hidden>
     <div class="hero gutter container">
       <nav class="seg sub-seg" aria-label="Sessions"><a href="#board" aria-current="page">Open sessions</a><a href="#mine">My sessions</a></nav>
-      <p class="eyebrow">Lifting-partner club</p>
-      <h1 class="hero-title">Lift with someone<br>at your level.</h1>
-      <p class="lede">Post when and where you're training. People at a similar level tap Spot me and join you.</p>
+      <h1 class="h2">Lift with someone at your level</h1>
       <div class="row">
         <button type="button" class="btn btn-brand" id="postBtn">+ Post a session</button>
         <button type="button" class="btn btn-secondary" id="levelBtn">Add my stats</button>
       </div>
-      <figure class="barbell-fig">
-        <figcaption class="barbell-label" id="barbellCaption">Open sessions by level</figcaption>
-        <svg class="barbell" id="barbell" viewBox="0 0 760 150" role="group" aria-label="Open sessions by level. Tap a plate to filter."></svg>
-      </figure>
     </div>
 
     <div class="controls">
@@ -121,9 +123,7 @@
   <section id="view-mine" data-view-panel="mine" hidden>
     <div class="hero gutter container">
       <nav class="seg sub-seg" aria-label="Sessions"><a href="#board">Open sessions</a><a href="#mine" aria-current="page">My sessions</a></nav>
-      <p class="eyebrow">My sessions</p>
-      <h1 class="h1">Hosting and joined</h1>
-      <p class="lede">Everything you're hosting or have joined, soonest first. Add any of them to your calendar.</p>
+      <h1 class="h2">Hosting and joined</h1>
     </div>
     <div class="board gutter container">
       <div class="mine-list" id="mineSignedOut" hidden>
@@ -150,9 +150,8 @@
   <!-- ═══ PEOPLE (connections) ═══ -->
   <section id="view-people" data-view-panel="people" hidden>
     <div class="hero gutter container">
-      <p class="eyebrow">People</p>
-      <h1 class="h1">Connections and messages</h1>
-      <p class="lede">Connect with people you've lifted with. Once you're both in, you can message, see each other's stats and the contact line each of you chose to share.</p>
+      <h1 class="h2">People</h1>
+      <p class="small muted">Messages, requests and the people you lift with.</p>
     </div>
     <div class="board gutter container">
       <div id="peopleSignedOut" hidden><div class="empty"><h3>Sign in to connect</h3><p class="muted small">Tap any host or partner on the board to see their level and send a request.</p><button type="button" class="btn btn-primary" data-open-signin>Sign in</button></div></div>
@@ -167,8 +166,7 @@
   <!-- ═══ PROGRESS ═══ -->
   <section id="view-you" data-view-panel="you" hidden>
     <div class="hero hero-tight gutter container">
-      <p class="eyebrow">Progress</p>
-      <h1 class="h1" id="youName">Your progress</h1>
+      <h1 class="h2" id="youName">Your progress</h1>
       <div class="row" id="youBadges"></div>
       <div class="row"><button type="button" class="btn btn-brand" data-log>+ Log a workout</button><button type="button" class="btn btn-secondary" data-open-profile-btn>Profile, stats &amp; settings</button></div>
     </div>
@@ -225,14 +223,6 @@
 </main>
 
 <footer class="site-footer">
-  <div class="gutter container">
-    <div class="cols">
-      <div><h3>Spot Me</h3><ul class="footer-links"><li><a href="#feed">Feed</a></li><li><a href="#board">Sessions</a></li><li><a href="#you">Progress</a></li></ul></div>
-      <div><h3>Levels</h3><ul class="footer-links" id="footLevels"></ul></div>
-      <div><h3>Safety</h3><p class="small muted" style="margin-top:8px">Meet inside the gym. Use a spotter on heavy lifts. Report anything that feels off: every card has a Report button.</p></div>
-    </div>
-  </div>
-  <canvas class="wordmark" id="wordmark" aria-hidden="true"></canvas>
   <div class="gutter container footer-meta"><span class="small muted">©2026 Spot Me</span><span class="small muted">Free to use</span></div>
 </footer>
 
@@ -482,7 +472,7 @@
 
 <!-- phone navigation: a bottom tab bar, like most fitness apps -->
 <nav class="bottom-nav" aria-label="Views">
-  <a href="#feed" data-view="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Feed</a>
+  <a href="#feed" data-view="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
   <a href="#board" data-view="board" data-also="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Sessions</a>
   <button type="button" class="bottom-post" data-bottom-post aria-label="Log a workout or post a session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <a href="#people" data-view="people"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/></svg>People<span class="tab-count" data-req-count hidden></span></a>
@@ -496,3 +486,5 @@
 <script type="module" src="js/board.js"></script>
 </body>
 </html>
+
+</body></html>

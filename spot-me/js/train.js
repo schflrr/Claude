@@ -113,14 +113,6 @@ export function initTrain(ctx) {
     $("#feedPane").hidden = feed.tab !== "feed"; $("#boardsPane").hidden = feed.tab !== "boards"; $("#challengesPane").hidden = feed.tab !== "challenges";
     if (feed.tab === "boards") drawBoards(); if (feed.tab === "challenges") drawChallenges(); if (feed.tab === "feed") drawFeed();
   });
-  function drawFeedChips() {
-    chipRow($("#feedScope"), [["all", "Everyone"], ["connections", "Connections"], ["mine", "You"]], feed.scope, "data-scope");
-  }
-  $("#feedScope").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-scope]"); if (!b) return;
-    if (b.dataset.scope !== "all" && !signedIn()) return openSignin("Sign in to see your connections' workouts.");
-    feed.scope = b.dataset.scope; drawFeedChips(); drawFeed();
-  });
   async function drawConfirmBox() {
     const box = $("#confirmBox");
     if (!signedIn()) { box.hidden = true; return; }
@@ -147,10 +139,8 @@ export function initTrain(ctx) {
 
   function drawWeek() {
     const box = $("#weekCard");
-    if (!signedIn()) {
-      box.innerHTML = `<p class="eyebrow">Your week</p><h2 class="h3">Track every session</h2><p class="small muted">Sign in to log workouts, see your weekly totals and keep a streak going.</p><button type="button" class="btn btn-primary btn-sm" data-open-signin>Sign in</button>`;
-      return;
-    }
+    box.parentElement.hidden = !signedIn();
+    if (!signedIn()) { box.innerHTML = ""; return; }
     const mine = prog.items || [];
     const wk = weeks(mine, today(), 1)[0], st = streak(mine, today());
     const start = weekStart(today());
@@ -751,7 +741,7 @@ export function initTrain(ctx) {
 
   async function show(view) {
     if (view === "feed") {
-      drawFeedChips(); drawWeek();
+      drawWeek();
       if (feed.tab === "feed") drawFeed(); else if (feed.tab === "boards") drawBoards(); else drawChallenges();
       if (signedIn() && !prog.items) { await loadProgress(); drawWeek(); if (feed.tab === "challenges") drawChallenges(); }
     }

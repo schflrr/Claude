@@ -6,6 +6,7 @@ import { LEVELS, FOCUS, LIMITS, OPEN_TO, TEST_DAY, levelById, isNear, fmtTime, w
 import { SEXES, STANDARDS, assess, parseMile, fmtMile, toKg, fromKg, round1, bodyFatLabel } from "./standards.js";
 import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js";
 import { initTrain } from "./train.js";
+import { initOnline } from "./online.js";
 
 {
   const $ = (s, el = document) => el.querySelector(s);
@@ -45,6 +46,7 @@ import { initTrain } from "./train.js";
   /* ════════════ barbell header ════════════ */
   function drawBarbell() {
     const svg = $("#barbell");
+    if (!svg) return;
     const counts = openCounts(state.sessions);
     // heaviest plate sits closest to the collar, like a real loaded bar: red, blue, yellow, green
     const order = ["elite", "advanced", "intermediate", "beginner"];
@@ -72,8 +74,8 @@ import { initTrain } from "./train.js";
     const total = state.sessions.length;
     $("#barbellCaption").textContent = total ? "Open sessions by level · tap a plate" : "No open sessions yet · post the first one";
   }
-  $("#barbell").addEventListener("click", (e) => { const g = e.target.closest(".plate"); if (g) setFilter(state.filter === g.dataset.level ? "all" : g.dataset.level); });
-  $("#barbell").addEventListener("keydown", (e) => { const g = e.target.closest(".plate"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); g.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
+  $("#barbell")?.addEventListener("click", (e) => { const g = e.target.closest(".plate"); if (g) setFilter(state.filter === g.dataset.level ? "all" : g.dataset.level); });
+  $("#barbell")?.addEventListener("keydown", (e) => { const g = e.target.closest(".plate"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); g.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
 
   /* ════════════ filter chips + search ════════════ */
   function drawChips() {
@@ -587,6 +589,8 @@ import { initTrain } from "./train.js";
     $, esc, initials, toast, openSheet, closeSheet, confirmBox, openSignin, openProfile, openMember, openReportFor, openPost: (s, o) => openPost(s || undefined, o),
     getMe: () => state.me, setMe: (m) => { state.me = m; }, refreshCounts: () => drawPeople(),
   });
+  /* ════════════ who's online (js/online.js) ════════════ */
+  const online = initOnline({ $, esc, initials, toast, openMember, getMe: () => state.me });
 
   /* ════════════ load + boot ════════════ */
   function drawAll() {
@@ -595,7 +599,7 @@ import { initTrain } from "./train.js";
     $("[data-me-label]").textContent = "You";
     document.querySelectorAll("[data-mod-tab]").forEach((t) => { t.hidden = !(state.me && state.me.role === "moderator"); });
     $("#levelBtn").textContent = state.me && state.me.level ? `My stats · ${levelById(state.me.level).name}` : "Add my stats";
-    drawBarbell(); drawChips(); drawCards(); drawMine(); drawPeople();
+    drawBarbell(); drawChips(); drawCards(); drawMine(); drawPeople(); online.refresh();
   }
   async function load() {
     try {
@@ -608,10 +612,7 @@ import { initTrain } from "./train.js";
   }
 
   $("#demoBar").hidden = LIVE;
-  $("#footLevels").innerHTML = LEVELS.map((l) => `<li><a href="#board" data-f="${l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name}</a></li>`).join("");
-  $("#footLevels").addEventListener("click", (e) => { const a = e.target.closest("[data-f]"); if (a) setFilter(a.dataset.f); });
   try { window.halftoneField && window.halftoneField($("#field")); } catch (_e) { /* decoration only */ }
-  try { window.halftoneWordmark && window.halftoneWordmark($("#wordmark"), { text: "spot me" }); } catch (_e) { /* decoration only */ }
   route(); drawAll();
   const linkError = await arrive();
   if (linkError) { openSignin(); $("#signinError").textContent = linkError; }
