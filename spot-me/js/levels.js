@@ -170,17 +170,23 @@ export const upcoming = (sessions, now = new Date()) =>
   sessions.filter((s) => Date.parse(s.starts_at) > now.getTime()).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
 
 /**
- * Filter chip + search box. filter: "all" | "near" | a level id | "women" | "men" (sessions open only to them).
- * Search covers gym, focus and host name.
+ * Filter chips + search box. filter is { levels: [level ids], sex: "" | "women" | "men" }: any picked level matches
+ * (none picked = all levels), and sex keeps sessions open only to them. The older single-chip strings
+ * ("all" | "near" | a level id | "women" | "men") still work. Search covers gym, focus and host name.
  */
 export function matches(s, filter, query, myLevel) {
-  if (filter === "near" && !isNear(s.level, myLevel)) return false;
-  if ((filter === "women" || filter === "men") && s.open_to !== filter) return false;
-  if (levelIndex(filter) >= 0 && s.level !== filter) return false;
+  const f = filter && typeof filter === "object" ? filter
+    : { levels: levelIndex(filter) >= 0 ? [filter] : [], sex: filter === "women" || filter === "men" ? filter : "", near: filter === "near" };
+  if (f.near && !isNear(s.level, myLevel)) return false;
+  if (f.levels && f.levels.length && !f.levels.includes(s.level)) return false;
+  if (f.sex && s.open_to !== f.sex) return false;
   const q = String(query || "").trim().toLowerCase();
   if (!q) return true;
-  return [s.gym, s.focus, s.host && s.host.name].some((f) => String(f || "").toLowerCase().includes(q));
+  return [s.gym, s.focus, s.host && s.host.name].some((x) => String(x || "").toLowerCase().includes(q));
 }
+
+/** The level ids "near" a level: itself and one step either side. */
+export const nearLevels = (lv) => LEVELS.filter((l) => isNear(l.id, lv)).map((l) => l.id);
 
 /** Open sessions per level, for the barbell header. "Open" = not full yet. */
 export function openCounts(sessions) {

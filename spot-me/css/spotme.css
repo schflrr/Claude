@@ -801,3 +801,8 @@ a, button, label, summary, [role="button"] { touch-action: manipulation; }
   #view-feed .h3 { font-size: 1.05rem; }
 }
 @media (max-width: 720px) { .notice-bar { font-size: 10px; letter-spacing: .1em; padding-block: 6px; } }
+/* full gym names: the card line wraps, and on phones the gym picker gets its own row */
+.p-what { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+@media (max-width: 720px) { .ph-pickers { grid-template-columns: minmax(0, 1fr); } }
+.chip-clear { align-self: center; padding: 6px 4px; }
+.filters > summary .small { white-space: normal; overflow: visible; line-height: 1.3; }

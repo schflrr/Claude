@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assess, tierFor, checkStats, parseMile, fmtMile, bodyFatLabel, toKg } from "../js/standards.js";
 import { checkWorkout, e1rm, summarize, findPRs, statsFrom, weeks, streak, weekStart, parseDuration, fmtDuration, challengeProgress, boardScore, liftSeries, addDays } from "../js/workouts.js";
-import { estimateLevel, isNear, checkSession, contactIn, whenLabel, instantIn, shortName, matches, openCounts, upcoming, checkName } from "../js/levels.js";
+import { estimateLevel, isNear, checkSession, contactIn, whenLabel, instantIn, shortName, matches, nearLevels, openCounts, upcoming, checkName } from "../js/levels.js";
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log("  ok  " + name); };
@@ -99,6 +99,13 @@ test("names, filters, counts", () => {
   const s = { level: "advanced", gym: "Forge", focus: "Pull", host: { name: "Dev P." }, partners: [1], partners_wanted: 1, starts_at: "2099-01-01T00:00:00Z" };
   assert.ok(matches(s, "all", "", null)); assert.ok(matches(s, "near", "", "elite")); assert.ok(!matches(s, "near", "", "beginner"));
   assert.ok(matches(s, "advanced", "dev", null)); assert.ok(matches(s, "all", "pull", null)); assert.ok(!matches(s, "beginner", "", null));
+  // several filters at once: any picked level, plus who can join
+  assert.ok(matches(s, { levels: ["intermediate", "advanced"], sex: "" }, "", null));
+  assert.ok(!matches(s, { levels: ["beginner", "elite"], sex: "" }, "", null));
+  assert.ok(matches(s, { levels: [], sex: "" }, "", null), "no levels picked = all levels");
+  assert.ok(!matches(s, { levels: ["advanced"], sex: "women" }, "", null));
+  assert.ok(matches({ ...s, open_to: "women" }, { levels: ["advanced"], sex: "women" }, "forge", null));
+  assert.deepEqual(nearLevels("intermediate"), ["beginner", "intermediate", "advanced"]);
   assert.equal(openCounts([s, { ...s, partners: [] }]).advanced, 1, "full sessions aren't open");
   assert.equal(upcoming([{ starts_at: "2000-01-01T00:00:00Z" }, s]).length, 1, "past sessions hidden");
 });

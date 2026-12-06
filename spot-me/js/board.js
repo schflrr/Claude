@@ -2,7 +2,7 @@
    Data comes from js/api.js (live or demo); the rules from js/levels.js. Everything typed by members
    reaches the page as text (esc / textContent), never as markup. */
 
-import { LEVELS, FOCUS, LIMITS, OPEN_TO, TEST_DAY, levelById, isNear, fmtTime, whenLabel, upcoming, matches, openCounts, ymdIn, canJoinOpenTo } from "./levels.js";
+import { LEVELS, FOCUS, LIMITS, OPEN_TO, TEST_DAY, levelById, isNear, fmtTime, whenLabel, upcoming, matches, nearLevels, openCounts, ymdIn, canJoinOpenTo } from "./levels.js";
 import { SEXES, STANDARDS, assess, parseMile, fmtMile, toKg, fromKg, round1, bodyFatLabel } from "./standards.js";
 import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js";
 import { initTrain } from "./train.js";
@@ -14,7 +14,7 @@ import { initReviews } from "./reviews.js";
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const initials = (n) => String(n || "?").split(/\s+/).map((p) => p[0] || "").join("").slice(0, 2).toUpperCase();
 
-  const state = { sessions: [], me: null, filter: "all", query: "", loading: true, editing: null };
+  const state = { sessions: [], me: null, filter: { levels: [], sex: "" }, query: "", loading: true, editing: null };
 
   /* ── toast ── */
   let toastTimer = 0;
@@ -54,7 +54,7 @@ import { initReviews } from "./reviews.js";
     const H = { elite: 130, advanced: 118, intermediate: 104, beginner: 90 };
     const W = 30, gap = 3, cy = 75;
     const plate = (id, x) => {
-      const h = H[id], l = levelById(id), on = state.filter === id;
+      const h = H[id], l = levelById(id), on = state.filter.levels.includes(id);
       return `<g class="plate${on ? " is-on" : ""}" data-level="${id}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${l.name}: ${counts[id]} open">
         <rect x="${x}" y="${cy - h / 2}" width="${W}" height="${h}" rx="5" class="lv-fill-${id}"/>
         <text x="${x + W / 2}" y="${cy}" class="lv-ink-${id}">${counts[id]}</text></g>`;
@@ -71,35 +71,47 @@ import { initReviews } from "./reviews.js";
       <rect class="collar" x="222" y="${cy - 16}" width="10" height="32" rx="2"/>
       <rect class="collar" x="528" y="${cy - 16}" width="10" height="32" rx="2"/>
       ${left}${right}`;
-    svg.classList.toggle("has-pick", LEVELS.some((l) => l.id === state.filter));
+    svg.classList.toggle("has-pick", state.filter.levels.length > 0);
     const total = state.sessions.length;
     $("#barbellCaption").textContent = total ? "Open sessions by level · tap a plate" : "No open sessions yet · post the first one";
   }
-  $("#barbell")?.addEventListener("click", (e) => { const g = e.target.closest(".plate"); if (g) setFilter(state.filter === g.dataset.level ? "all" : g.dataset.level); });
+  $("#barbell")?.addEventListener("click", (e) => { const g = e.target.closest(".plate"); if (g) setFilter(g.dataset.level); });
   $("#barbell")?.addEventListener("keydown", (e) => { const g = e.target.closest(".plate"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); g.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
 
   /* ════════════ filter chips + search ════════════ */
+  // Levels combine (Intermediate + Advanced); Women only / Men only is one choice, on top of any levels.
+  const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
   function drawChips() {
     const counts = Object.fromEntries(LEVELS.map((l) => [l.id, state.sessions.filter((s) => s.level === l.id).length]));
     const myLevel = state.me && state.me.level;
+    const f = state.filter, near = myLevel && sameSet(f.levels, nearLevels(myLevel));
     const chips = [
-      `<button type="button" class="chip" data-f="all" aria-pressed="${state.filter === "all"}">All levels <span class="count">${state.sessions.length}</span></button>`,
-      `<button type="button" class="chip" data-f="near" aria-pressed="${state.filter === "near"}" title="${myLevel ? "Your level and one either side" : "Set your level first"}">Near my level${myLevel ? ` <span class="dot ${myLevel}" aria-hidden="true"></span>` : ""}</button>`,
-      ...LEVELS.map((l) => `<button type="button" class="chip" data-f="${l.id}" aria-pressed="${state.filter === l.id}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name} <span class="count">${counts[l.id]}</span></button>`),
+      `<button type="button" class="chip" data-f="all" aria-pressed="${!f.levels.length}">All levels <span class="count">${state.sessions.length}</span></button>`,
+      `<button type="button" class="chip" data-f="near" aria-pressed="${!!near}" title="${myLevel ? "Your level and one either side" : "Set your level first"}">Near my level${myLevel ? ` <span class="dot ${myLevel}" aria-hidden="true"></span>` : ""}</button>`,
+      ...LEVELS.map((l) => `<button type="button" class="chip" data-f="${l.id}" aria-pressed="${f.levels.includes(l.id)}"><span class="dot ${l.id}" aria-hidden="true"></span>${l.name} <span class="count">${counts[l.id]}</span></button>`),
       `<span class="chip-sep" aria-hidden="true"></span>`,
-      ...OPEN_TO.filter((o) => o.sex).map((o) => `<button type="button" class="chip" data-f="${o.id}" aria-pressed="${state.filter === o.id}">${o.name}</button>`),
+      ...OPEN_TO.filter((o) => o.sex).map((o) => `<button type="button" class="chip" data-f="${o.id}" aria-pressed="${f.sex === o.id}">${o.name}</button>`),
+      ...(f.levels.length || f.sex ? [`<button type="button" class="link-btn small chip-clear" data-f="clear">Clear</button>`] : []),
     ];
     $("#chips").innerHTML = chips.join("");
   }
-  function setFilter(f) {
-    if (f === "near" && !(state.me && state.me.level)) {
-      toast(state.me ? "Set your level first, then Near my level shows sessions one step either side." : "Sign in and set your level to use Near my level.");
-      if (state.me) openProfile(); else openSignin();
-      return;
-    }
-    state.filter = f; drawChips(); drawBarbell(); drawCards();
+  function setFilter(id) {
+    const f = state.filter, myLevel = state.me && state.me.level;
+    if (id === "near") {
+      if (!myLevel) {
+        toast(state.me ? "Set your level first, then Near my level shows sessions one step either side." : "Sign in and set your level to use Near my level.");
+        if (state.me) openProfile(); else openSignin();
+        return;
+      }
+      const n = nearLevels(myLevel);
+      f.levels = sameSet(f.levels, n) ? [] : n;
+    } else if (id === "all") f.levels = [];
+    else if (id === "clear") { f.levels = []; f.sex = ""; }
+    else if (id === "women" || id === "men") f.sex = f.sex === id ? "" : id;
+    else if (levelById(id)) f.levels = f.levels.includes(id) ? f.levels.filter((x) => x !== id) : [...f.levels, id];
+    drawChips(); drawBarbell(); drawCards();
   }
-  $("#chips").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (c) setFilter(c.dataset.f); });
+  $("#chips").addEventListener("click", (e) => { const c = e.target.closest("[data-f]"); if (c) setFilter(c.dataset.f); });
   $("#search").addEventListener("input", (e) => { state.query = e.target.value; drawCards(); });
   state.gym = ""; state.when = "any";
   $("#gymPick").addEventListener("change", (e) => { state.gym = e.target.value; drawCards(); });
@@ -118,11 +130,12 @@ import { initReviews } from "./reviews.js";
     return s.date <= ymdIn(new Date(now.getTime() + 7 * 864e5), s.tz);
   }
   function filterSummary() {
-    const f = state.filter;
-    const lv = f === "all" ? "All levels" : f === "near" ? "Near my level" : (LEVELS.find((l) => l.id === f) || {}).name;
-    const who = (OPEN_TO.find((o) => o.id === f && o.sex) || {}).name;
+    const f = state.filter, myLevel = state.me && state.me.level;
+    const names = LEVELS.filter((l) => f.levels.includes(l.id)).map((l) => l.name);
+    const lv = !names.length ? "All levels" : myLevel && sameSet(f.levels, nearLevels(myLevel)) ? "Near my level" : names.length > 2 ? `${names.length} levels` : names.join(", ");
+    const who = (OPEN_TO.find((o) => o.id === f.sex && o.sex) || {}).name;
     const q = state.query.trim();
-    $("#filterSummary").textContent = [who ? "All levels" : lv, who || "Anyone", q ? `“${q.slice(0, 18)}”` : ""].filter(Boolean).join(" · ");
+    $("#filterSummary").textContent = [lv, who || "Anyone", q ? `“${q.slice(0, 18)}”` : ""].filter(Boolean).join(" · ");
   }
   /* the feed's one-line summary: who's open tonight (or soonest), and where */
   function drawTonight() {
@@ -217,7 +230,7 @@ import { initReviews } from "./reviews.js";
     const hosts = new Set(shown.map((s) => s.host.id)).size;
     $("#boardCount").textContent = `${hosts} lifter${hosts === 1 ? "" : "s"}`;
     if (!shown.length) {
-      const filtered = state.filter !== "all" || state.query.trim() || state.gym || state.when !== "any";
+      const filtered = state.filter.levels.length || state.filter.sex || state.query.trim() || state.gym || state.when !== "any";
       el.innerHTML = `<li class="empty"><h3>${filtered ? "Nothing matches yet" : "No sessions posted yet"}</h3>
         <p class="muted small">${filtered ? "Try another gym, time or level. Or post the session you're looking for and people will find you." : "Post when and where you're lifting and people at your level can join."}</p>
         <button type="button" class="btn btn-brand" data-act="post">+ Post a session</button></li>`;
@@ -477,7 +490,7 @@ import { initReviews } from "./reviews.js";
       state.me = r.me; closeSheet("profileSheet"); toast("Saved."); await load();
     } catch (err) { $("#profileError").textContent = err.reason || err.message; }
   });
-  $("#signoutBtn").addEventListener("click", async () => { await signOut(); closeSheet("profileSheet"); state.filter = "all"; toast("Signed out."); await train.onSignChange(); await load(); });
+  $("#signoutBtn").addEventListener("click", async () => { await signOut(); closeSheet("profileSheet"); state.filter = { levels: [], sex: "" }; toast("Signed out."); await train.onSignChange(); await load(); });
   $("#setEmail").addEventListener("change", async (e) => {
     try { const r = await api.saveSettings({ email_ok: e.target.checked }); state.me = { ...state.me, ...r.me }; toast(e.target.checked ? "Emails on." : "Emails off. Sign-in links still arrive."); }
     catch (err) { e.target.checked = !e.target.checked; toast(err.reason || err.message); }
@@ -678,7 +691,6 @@ import { initReviews } from "./reviews.js";
       state.sessions = r.sessions || []; state.me = r.me || null;
     } catch (err) { toast(err.reason || err.message); }
     state.loading = false;
-    if (state.filter === "near" && !(state.me && state.me.level)) state.filter = "all";
     drawAll();
   }
 
