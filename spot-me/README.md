@@ -33,6 +33,8 @@ index.html, css/, js/              the site (js/config.js: blank = demo mode)
   js/api.js                        sign-in + data calls, live (Supabase) or demo (localStorage)
   js/board.js                      the partner board, sheets, profile, people
   js/reviews.js                    partner reviews: the four-step sheet, profile summaries, the 3D wall on the signed-out Feed
+  js/online.js                     who's online and "Show me as": Online, At the gym (which one, who's there), Need a spotter (45-minute ask)
+  js/helix.js                      the "This week's PRs" glass helix on the Feed
   js/train.js                      feed, log a workout, progress charts, leaderboards, challenges, messages, moderation
 server/schema.sql                  the database (the one migration)
 server/functions/spotme/           board, profile/stats, post/edit/delete, join/leave, report, connections, calendar link
@@ -90,6 +92,17 @@ Spot Me installs from the website as an app (a PWA): its own icon, full screen w
 Four tabs (Feed · Partners · Sessions · You) in the header on desktop and in the bottom bar on phones, where only
 the open tab shows its label. **Log workout** sits in the header everywhere. Old links (`#board`, `#people`, `#mine`,
 `#progress`, `#home`) still work.
+
+## Feed and partner lists
+
+Both stay short: the Feed shows slim workout cards (who, title, one line of numbers, the top PR) five at a time, and
+Partners shows compact rows six at a time, each with **Show more**. Above the feed, **This week's PRs** turns real
+new bests on a glass helix (drag or swipe to turn, tap the front one to open it; still with reduced motion).
+Level filters combine (pick several), and Women only / Men only stacks on top.
+
+**Show me as:** *Online* just shows you. *At the gym* asks which gym, shows who else is there and today's sessions there.
+*Need a spotter* is a 45-minute ask everyone online sees, with who's at your gym, one tap to post it to the board
+(gym, today, next slot, prefilled), and **Got my spot** to end it.
 
 ## Partner reviews
 

@@ -13,6 +13,7 @@ import {
 } from "./workouts.js";
 import { parseMile, fmtMile } from "./standards.js";
 import { api, LIVE, signedIn, viewerTz } from "./api.js";
+import { mountHelix } from "./helix.js";
 
 export function initTrain(ctx) {
   const { $, esc, initials, toast, openSheet, closeSheet, confirmBox, openSignin, openProfile, openMember, openReportFor } = ctx;
@@ -99,10 +100,35 @@ export function initTrain(ctx) {
       </div>
     </li>`;
   }
+  /* the Feed's slim card: who, what, one line of numbers. The full workout opens on tap. */
+  function miniCard(w) {
+    const sm = summarize(w);
+    const nums = [sm.volume ? mass(sm.volume) : "", sm.km ? km2(sm.km) : "", sm.sets ? `${sm.sets} sets` : "", sm.minutes ? fmtMinutes(sm.minutes) : ""].filter(Boolean).slice(0, 3);
+    const pr = w.prs[0];
+    return `<li class="card w-card w-mini${w.prs.length ? " has-pr" : ""}" data-wid="${esc(w.id)}">
+      <div class="wm-top">
+        ${avatar(w.author)}
+        <div class="wm-main">
+          <p class="wm-who"><button type="button" class="who" data-member="${esc(w.author.id)}">${w.mine ? "You" : esc(w.author.name)}</button><span class="muted"> · ${esc(dayLabel(w.done_on))}</span>${w.sample ? ` <span class="pill pill-xs">Sample</span>` : ""}</p>
+          <h3 class="wm-title"><button type="button" class="w-open" data-wact="open">${esc(w.title)}</button></h3>
+          <p class="wm-nums">${nums.map(esc).join(" · ")}${w.verified ? ` <span class="wm-ok" title="Confirmed by a partner">${ICON.check}Verified</span>` : ""}</p>
+          ${pr ? `<p class="wm-pr">${ICON.trophy}<b>PR</b> ${esc(prLabel(pr, unit()))}${w.prs.length > 1 ? ` <span class="muted">+${w.prs.length - 1}</span>` : ""}</p>` : ""}
+        </div>
+      </div>
+      ${w.can_confirm ? `<div class="w-confirm"><span class="small">You were tagged. Were you there?</span><button type="button" class="btn btn-primary btn-sm" data-wact="confirm">Confirm</button></div>` : ""}
+      <div class="w-actions wm-actions">
+        <button type="button" class="act-btn${w.spotted ? " is-on" : ""}" data-wact="spot" aria-pressed="${w.spotted}" ${w.mine ? "disabled title=\"Your own workout\"" : ""}>${ICON.spot}<span>${w.spotted ? "Spotted" : "Spot"}</span><span class="n">${w.spots || ""}</span></button>
+        <button type="button" class="act-btn" data-wact="open">${ICON.comment}<span class="n">${w.comments || ""}</span><span class="sr-only">Comments</span></button>
+        <span class="grow"></span>
+        ${w.mine ? `<button type="button" class="icon-btn" data-wact="delete">Delete</button>` : `<button type="button" class="icon-btn" data-wact="report">Report</button>`}
+      </div>
+    </li>`;
+  }
+  const FEED_PAGE = 5;
   const emptyBox = (h, p, btn = "") => `<li class="empty"><h3>${h}</h3><p class="muted small">${p}</p>${btn}</li>`;
 
   /* ════════════ feed + leaderboards + challenges ════════════ */
-  const feed = { tab: "feed", scope: "all", metric: "volume_bw", sex: "", lbScope: "all", items: [] };
+  const feed = { tab: "feed", scope: "all", metric: "volume_bw", sex: "", lbScope: "all", items: [], shown: FEED_PAGE };
   const segPaint = (el, v, attr) => el.querySelectorAll(`[${attr}]`).forEach((b) => b.setAttribute("aria-pressed", String(b.getAttribute(attr) === v)));
   function chipRow(el, items, val, attr) {
     el.innerHTML = items.map(([v, l]) => `<button type="button" class="chip" ${attr}="${esc(v)}" aria-pressed="${v === val}">${esc(l)}</button>`).join("");
@@ -126,12 +152,29 @@ export function initTrain(ctx) {
       ${r.results ? `<li><span><b>${r.results}</b> Test Day result${r.results === 1 ? "" : "s"} waiting for a witness</span><a class="btn btn-secondary btn-sm" href="#sessions">Review</a></li>` : ""}</ul>`;
   }
   $("#confirmBox").addEventListener("click", onWorkoutClick);
+  $("#feedList").addEventListener("click", (e) => { if (!e.target.closest("[data-feed-more]")) return; feed.shown += FEED_PAGE; drawFeed(); });
+  /* the PR helix: this week's new bests from the feed (js/helix.js). Three or more, or it stays hidden. */
+  let helix = null, helixKey = "";
+  function drawHelix() {
+    const box = $("#prHelix");
+    const weekAgo = addDays(today(), -7);
+    const items = feed.items.filter((w) => w.prs.length && w.done_on >= weekAgo).slice(0, 8)
+      .map((w) => ({ wid: w.id, who: w.mine ? "You" : w.author.name, title: w.title, pr: prLabel(w.prs[0], unit()), when: dayLabel(w.done_on) }));
+    const key = items.map((x) => x.wid + x.pr).join("|");
+    if (key === helixKey) return;
+    helixKey = key; helix?.destroy(); helix = null;
+    box.hidden = items.length < 3;
+    if (!box.hidden) helix = mountHelix(box, items, { esc });
+  }
+  $("#prHelix").addEventListener("click", onWorkoutClick);
   async function drawFeed() {
     drawConfirmBox();
     const el = $("#feedList");
     if (!feed.items.length) el.innerHTML = `<li class="empty"><p class="muted">Loading the feed…</p></li>`;
     try { feed.items = (await api.feed(feed.scope)).workouts; } catch (err) { el.innerHTML = emptyBox("Couldn't load the feed", esc(err.reason || err.message)); return; }
-    el.innerHTML = feed.items.length ? feed.items.map((w) => card(w)).join("")
+    drawHelix();
+    el.innerHTML = feed.items.length ? feed.items.slice(0, feed.shown).map(miniCard).join("")
+        + (feed.items.length > feed.shown ? `<li class="feed-more"><button type="button" class="btn btn-secondary btn-sm" data-feed-more>Show ${Math.min(FEED_PAGE, feed.items.length - feed.shown)} more</button></li>` : "")
       : feed.scope === "mine" ? emptyBox("Nothing logged yet", "Log your first workout. New bests update your stats and level.", `<button type="button" class="btn btn-brand" data-log>+ Log a workout</button>`)
       : feed.scope === "connections" ? emptyBox("Quiet in here", "Connect with people you lift with and their workouts show up here.", `<a class="btn btn-secondary" href="#partners">Find people on the board</a>`)
       : emptyBox("No workouts yet", "Be the first to log one.", `<button type="button" class="btn btn-brand" data-log>+ Log a workout</button>`);
