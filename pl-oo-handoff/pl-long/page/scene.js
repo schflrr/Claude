@@ -251,6 +251,7 @@ const CRUMB = V(-0.0130, 0, 0.0050); let crumbMesh = null;
 const RAY = new THREE.Raycaster();
 const crumbY = (x, z) => { RAY.set(V(x, 0.05, z), V(0, -1, 0)); const h = RAY.intersectObject(crumbMesh)[0]; return h ? h.point.y : 0; };
 const onCrumb = (x, z) => V(x, crumbY(x, z), z);
+const onCrumbFeet = (x, z, r) => V(x, Math.max(crumbY(x, z), crumbY(x + r, z), crumbY(x - r, z), crumbY(x, z + r), crumbY(x, z - r)), z);
 const CRUMB_TOP = onCrumb(CRUMB.x + 0.0005, CRUMB.z);
 const CRUMB_LEDGE = (() => { let x = CRUMB.x; for (; x < CRUMB.x + 0.008; x += 0.0001) if (crumbY(x + 0.0004, 0.0030) < 0.0035) break; return onCrumb(x, 0.0030); })();
 
@@ -263,7 +264,7 @@ drop.scale.set(1, 0.86, 1); drop.position.copy(DROP);
 const dentDrop = (worldPt, depth, radius) => {   // push the surface in around worldPt (a cupped dimple, no break)
   const P = dropGeo.attributes.position, loc = drop.worldToLocal(worldPt.clone()), v = V(0, 0, 0), n = V(0, 0, 0);
   for (let i = 0; i < P.count; i++) { v.set(DROP_BASE[i * 3], DROP_BASE[i * 3 + 1], DROP_BASE[i * 3 + 2]); n.copy(v).normalize();
-    const d = v.distanceTo(loc), k = depth > 0 ? Math.exp(-((d / radius) ** 2)) : 0; v.addScaledVector(n, -depth * k); P.setXYZ(i, v.x, v.y, v.z); }
+    const d = v.distanceTo(loc), k = depth !== 0 ? Math.exp(-((d / radius) ** 2)) : 0; v.addScaledVector(n, -depth * k); P.setXYZ(i, v.x, v.y, v.z); }
   P.needsUpdate = true; dropGeo.computeVertexNormals(); drop.userData.dent = [loc.x, loc.y, loc.z, depth, radius]; };
 
 // ---- a dust mite among the runner's edge fibres (about 0.3 mm), pale and slow
@@ -289,17 +290,23 @@ const ant = new THREE.Group(); scene.add(ant); const antLegs = [];
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.00003, 0.000022, 0.0010, 6), m); leg.position.set(s * 0.00035, -0.00018, 0); leg.rotation.z = s * 1.1; g.add(leg); ant.add(g); antLegs.push([g, s, k]); }
   ant.visible = false;
 }
-const antAt = (t, p, yaw) => { ant.visible = true; ant.position.copy(p); ant.rotation.set(0, yaw, 0);
-  antLegs.forEach(([g, s, k]) => { g.rotation.y = 0.35 * Math.sin(t * 18 + k * 2.1 + (s > 0 ? Math.PI : 0)); }); };
+let ANT_SPD = 0;
+// the ant stands on the surface under it (tilted to the crumb's slope); its legs cycle with the distance walked, so it never walks in place
+const antAt = (p, fwd, phase, spd) => { ant.visible = true; ant.position.copy(p); ANT_SPD = spd;
+  const d = 0.0002, n = V(-(crumbY(p.x + d, p.z) - crumbY(p.x - d, p.z)) / (2 * d), 1, -(crumbY(p.x, p.z + d) - crumbY(p.x, p.z - d)) / (2 * d)).normalize();
+  const f = fwd.clone().addScaledVector(n, -fwd.dot(n)).normalize(), r = V(0, 0, 0).crossVectors(n, f).normalize();
+  ant.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, n, f));
+  const a = 0.35 * Math.min(1, spd / 0.0004);
+  antLegs.forEach(([g, s, k]) => { g.rotation.y = a * Math.sin(phase + k * 2.1 + (s > 0 ? Math.PI : 0)); }); };
 
 // ---- the hair: about 70 um across, lying along z just west of the key's toothed edge
-const HAIR_R = 0.000035, HAIR_X = -0.000060;
+const HAIR_R = 0.000035, HAIR_X = -0.000060; let hairMesh = null;
 {
   const scales = tex(512, (c, n) => { c.fillStyle = "#7a7a7a"; c.fillRect(0, 0, n, n);
     for (let y = 0; y < n + 40; y += 22) { c.strokeStyle = "#e0e0e0"; c.lineWidth = 3; c.beginPath();
       for (let x = 0; x <= n; x += 8) c.lineTo(x, y + Math.sin(x * 0.05 + y) * 6 + (rnd() - 0.5) * 3); c.stroke(); } }, { srgb: false, rep: [1, 400] });
   const m = new THREE.MeshPhysicalMaterial({ color: "#5a3b26", roughness: 0.45, bumpMap: scales, bumpScale: 2, clearcoat: 0.4 });
-  const h = mesh(new THREE.CylinderGeometry(HAIR_R, HAIR_R, 0.024, 48, 1), m); h.rotation.x = Math.PI / 2; h.position.set(HAIR_X, HAIR_R, 0.009);
+  const h = mesh(new THREE.CylinderGeometry(HAIR_R, HAIR_R, 0.024, 48, 1), m); hairMesh = h; h.rotation.x = Math.PI / 2; h.position.set(HAIR_X, HAIR_R, 0.009);
 }
 // a skin flake (about 35 um across, 1 um thick) that drifts down and comes to rest leaning on the hair's west side
 const flake = mesh((() => { const s = new THREE.Shape(); for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI * 2, r = 0.0000175 * (1 + 0.18 * Math.sin(a * 3 + 1) + 0.1 * Math.sin(a * 7));
@@ -350,14 +357,23 @@ const countdown = (t) => { const r = RUNS.find(([a, b]) => t >= a && t < b); if 
   if (t >= 435) return { state: "done" }; return { state: "pause", n: 10, frac: 1 }; };
 
 const FOOT = 0.265;
-const place = (Hh, x, yFeet, z, yaw, pose) => { const s = Hh / 1.75; fig.group.scale.setScalar(s); fig.set({ ...pose, yaw });
+let T_NOW = 0, PH = null, EV = [], CUR_SHOT = 0;
+const IDLE_SHOTS = new Set([7, 8, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);   // the shots re-made in the Dec 2026 fix pass
+const evAt = (name, at) => { if (Math.round(T_NOW * 30) === Math.round(at * 30)) EV.push(name); };   // on the frame nearest the moment   // the frame's time, the walk phase (for footstep sounds) and sound events, returned with each frame
+const IDLE = (p) => {   // a living hold: the head drifts and resting arms sway a little, so no shot is ever a frozen pose
+  if (!IDLE_SHOTS.has(CUR_SHOT)) return p;
+  const q = { ...p }, hd = p.head || {}, k = T_NOW;
+  q.head = { ...hd, x: (hd.x ?? 0) + 0.035 * Math.sin(k * 0.9), y: (hd.y ?? 0) + 0.07 * Math.sin(k * 0.43 + 1) };
+  for (const [a, sg] of [["armL", 1], ["armR", -1]]) { const v = p[a] || {}; if (!v.x) q[a] = { ...v, z: (v.z ?? 0.42) + 0.03 * Math.sin(k * 1.3 + sg) }; }
+  return q; };
+const place = (Hh, x, yFeet, z, yaw, pose) => { const s = Hh / 1.75; fig.group.scale.setScalar(s); fig.set({ ...IDLE(pose || {}), yaw });
   fig.group.position.set(x, yFeet - FOOT * s, z); fig.group.updateMatrixWorld(true); };
 const placeV = (Hh, p, yaw, pose) => place(Hh, p.x, p.y, p.z, yaw, pose);
 const handWorld = (side) => { const el = (side > 0 ? fig.parts.armR : fig.parts.armL).sh.children.find((c) => c.isGroup); return el.localToWorld(V(0, -0.17, 0.008)); };
 const footWorld = (side) => (side > 0 ? fig.parts.legR : fig.parts.legL).kn.localToWorld(V(side * 0.01, -0.303 - 0.082, 0.05));
 const handAvg = () => handWorld(1).add(handWorld(-1)).multiplyScalar(0.5);
 const STAND = { armL: { z: 0.42 }, armR: { z: 0.42 } };
-const walkPose = (ph, amp = 0.38) => { const a = Math.sin(ph), b = Math.sin(ph + Math.PI);
+const walkPose = (ph, amp = 0.38) => { PH = { ph, amp }; const a = Math.sin(ph), b = Math.sin(ph + Math.PI);
   return { legL: { x: -amp * a, k: Math.max(0, -Math.cos(ph)) * 0.55 }, legR: { x: -amp * b, k: Math.max(0, Math.cos(ph)) * 0.55 },
     armL: { x: amp * 0.8 * a, z: 0.3 }, armR: { x: amp * 0.8 * b, z: 0.3 }, rise: Math.abs(Math.cos(ph)) * 0.012 - 0.012, lean: 0.06 }; };
 const STEP = (Hh, amp = 0.38) => 2 * (0.585 / 1.75) * Hh * Math.sin(amp);
@@ -370,10 +386,17 @@ const walk = (t, t0, a, b, Hh, amp = 0.38) => {
   return { p, yaw, pose, done: t >= t0 + dur, end: t0 + dur };
 };
 
+// blend two poses field by field (missing fields take the rig's rest values)
+const REST = { x: 0, y: 0, z: 0, k: 0, ex: 0.1, e: 0.16 };
+const blendPose = (a, b, u) => { const o = {}; for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const A = a[key], B = b[key];
+    if (typeof A === "number" || typeof B === "number") { o[key] = lerp(A ?? 0, B ?? 0, u); continue; }
+    const r = {}; for (const f of new Set([...Object.keys(A || {}), ...Object.keys(B || {})])) { const d = (key.startsWith("arm") && f === "z") ? 0.42 : REST[f] ?? 0; r[f] = lerp((A || {})[f] ?? d, (B || {})[f] ?? d, u); } o[key] = r; }
+  return o; };
 // sitting on the chair (as in the Short)
 const SEATED = () => ({ legL: { x: -1.5, k: 1.45 }, legR: { x: -1.45, k: 1.4 }, armL: { z: 0.25, x: -0.35 }, armR: { z: 0.2, x: -0.35 } });
-const seatPlace = (Hh, pose, yaw = Math.PI) => { const s = Hh / 1.75; const yHip = SEAT_TOP + 0.10 * s; const z = SEAT_FRONT + 0.075 * s + (Hh < 0.5 ? 0.02 : 0);
-  fig.group.scale.setScalar(s); fig.set({ ...pose, yaw }); fig.group.position.set(CHAIR_X, yHip - 0.85 * s, z); fig.group.updateMatrixWorld(true); };
+const seatPlace = (Hh, pose, yaw = Math.PI) => { const s = Hh / 1.75; const yHip = SEAT_TOP + 0.10 * s; const z = SEAT_FRONT + 0.075 * s;
+  fig.group.scale.setScalar(s); fig.set({ ...IDLE(pose), yaw }); fig.group.position.set(CHAIR_X, yHip - 0.85 * s, z); fig.group.updateMatrixWorld(true); };
 // the support hold off the seat's front edge onto the footrest rail (the Short's approved climb)
 const SUP_ARM = { x: 0.42, z: 0.16, ex: 0.0, e: 0.02 };
 const SUPPORT = (legs) => ({ armL: SUP_ARM, armR: SUP_ARM, legL: legs.L, legR: legs.R, head: { x: 0.42 } });
@@ -459,11 +482,17 @@ const descent = (t, Hh) => {
   const miss = sm(60.0, 61.6, t) * (1 - sm(63.4, 65.2, t));                 // the first reach comes up short and back
   const ext = ease((t - 78.6) / 1.9), join = ease((t - 81.0) / 0.4), relL = ease((t - 82.4) / 0.45), relR = ease((t - 82.9) / 0.45);
   const arm = (r) => ({ x: lerp(SUP_ARM.x, 0.05, r), z: lerp(SUP_ARM.z, 0.4, r), ex: lerp(0, 0.1, r), e: 0.08 });
-  const legR = { x: lerp(-0.55, 0.0, Math.max(ext, miss * 0.75)), k: lerp(0.9, 0.03, Math.max(ext, miss * 0.75)) }, legL = { x: lerp(-0.7, 0.0, join), k: lerp(1.1, 0.03, join) };
+  const hang = sm(55.6, 56.4, t) * (1 - ext), miss2 = sm(68.0, 69.4, t) * (1 - sm(70.6, 72.0, t)), miss3 = sm(73.5, 74.6, t) * (1 - sm(75.4, 76.6, t));
+  const sR = Math.max(ext, miss * 0.75, miss3 * 0.6), sL = Math.max(join, miss2 * 0.6);
+  const legR = { x: lerp(-0.55, 0.0, sR) + 0.12 * hang * Math.sin(t * 2.1), k: lerp(0.9, 0.03, sR) + 0.1 * hang * Math.sin(t * 1.7 + 1) },
+        legL = { x: lerp(-0.7, 0.0, sL) + 0.10 * hang * Math.sin(t * 1.8 + 2), k: lerp(1.1, 0.03, sL) + 0.1 * hang * Math.sin(t * 2.3) };
   const look = t < 66 ? 0.42 : t < 78 ? 0.42 + 0.2 * Math.sin((t - 66) * 0.8) : 0.42 * (1 - sm(82.0, 83.0, t));
-  const sup = { armL: arm(relL), armR: arm(relR), legL, legR, head: { x: look } };
+  const sup = { armL: arm(relL), armR: arm(relR), legL, legR, head: { x: look }, lean: 0.05 * hang * Math.sin(t * 1.1), tilt: 0.04 * hang * Math.sin(t * 0.8 + 0.5) };
   if (t < 52.8) { placeV(Hh, V(CHAIR_X, SEAT_TOP, SEAT_FRONT + 0.012), Math.PI, { ...STAND, head: { x: 0.45 } }); return; }
-  if (t < 54.0) { const u = ease((t - 52.8) / 1.2); seatPlace(Hh, { ...SEATED(), lean: 0.18 * u, head: { x: 0.65 }, armL: { z: 0.3, x: -0.2 }, armR: { z: 0.3, x: -0.2 } }); return; }
+  if (t < 54.0) { const u = ease((t - 52.8) / 1.2), stP = { ...STAND, head: { x: 0.45 } }, seP = { ...SEATED(), lean: 0.18, head: { x: 0.65 }, armL: { z: 0.3, x: -0.2 }, armR: { z: 0.3, x: -0.2 } };
+    placeV(Hh, V(CHAIR_X, SEAT_TOP, SEAT_FRONT + 0.012), Math.PI, stP); const a = fig.group.position.clone();
+    seatPlace(Hh, seP); const b = fig.group.position.clone();
+    fig.set({ ...IDLE(blendPose(stP, seP, u)), yaw: Math.PI }); fig.group.position.copy(a.lerp(b, u)); fig.group.updateMatrixWorld(true); return; }
   place(Hh, 0, 0, 0, Math.PI, sup);
   const shift = t < 82.4 ? HAND_T.clone().sub(handAvg()) : FOOT_T.clone().sub(footWorld(1));
   const supPos = fig.group.position.clone().add(shift);
@@ -475,7 +504,7 @@ const descent = (t, Hh) => {
   } else fig.group.position.copy(supPos);
   if (t >= 83.4) {   // standing on the rail, it crouches (86.4), steps off (87.3) and lands on the tile (87.9), knees soak it up, straightens (88.6)
     const crouch = sm(85.6, 86.4, t) * (1 - sm(87.0, 87.3, t)), land = sm(87.9, 88.05, t) * (1 - sm(88.1, 88.6, t));
-    const fall = Math.min(1, Math.max(0, (t - 87.3) / 0.6)); const y = lerp(RUNG_TOP, 0, fall * fall) , z = lerp(FOOT_T.z, LAND.z, ease(fall));
+    evAt("land", 87.9); const fall = Math.min(1, Math.max(0, (t - 87.3) / 0.6)); const y = lerp(RUNG_TOP, 0, fall * fall) , z = lerp(FOOT_T.z, LAND.z, ease(fall));
     place(Hh, CHAIR_X, y, z, Math.PI, { legL: { x: -0.6 * (crouch + land), k: 1.1 * (crouch + land) }, legR: { x: -0.6 * (crouch + land), k: 1.1 * (crouch + land) }, armL: { z: 0.45, x: 0.3 * crouch }, armR: { z: 0.45, x: 0.3 * crouch }, rise: -0.12 * (crouch + land), lean: 0.2 * (crouch + land) });
   }
   fig.group.updateMatrixWorld(true);
@@ -495,7 +524,12 @@ S[10] = (t, Hh) => { const look = sm(106, 107.5, t); placeV(Hh, AT_COIN, Math.PI
 S[11] = (t, Hh) => { const a = AT_COIN, b = V(CRUMB.x - 0.0062, 0, CRUMB.z + 0.0005);
   const w = walk(t, 120.5, a, b, Hh); const push = sm(124.5, 125.3, t) * (1 - sm(128.0, 128.8, t)), strain = Math.sin(t * 9) * 0.03 * sm(125.3, 125.6, t) * (1 - sm(127.6, 128.0, t));
   if (!w.done || t < 129) placeV(Hh, w.p, w.yaw, w.done ? { armL: { x: -1.1 * push, z: 0.2 }, armR: { x: -1.2 * push, z: 0.2 }, lean: 0.25 * push + strain, legL: { x: 0.25 * push }, legR: { x: -0.3 * push, k: 0.2 * push } } : w.pose);
-  else { const w2 = walk(t, 129, b, NEAR_CRUMB, Hh); const w3 = walk(t, w2.end, NEAR_CRUMB, V(CRUMB.x + 0.001, 0, CRUMB.z + 0.0058), Hh); const ww = w2.done ? w3 : w2; placeV(Hh, ww.p, ww.yaw, ww.pose); }
+  else { const up = sm(129.3, 130.5, t) * (1 - sm(131.8, 132.5, t));
+    const w2 = walk(t, 132.4, b, NEAR_CRUMB, Hh, 0.26); const w3 = walk(t, w2.end + 0.5, NEAR_CRUMB, V(CRUMB.x + 0.001, 0, CRUMB.z + 0.0058), Hh, 0.26);
+    if (t < 132.4) placeV(Hh, b, Math.atan2(CRUMB.x - b.x, CRUMB.z - b.z), { ...STAND, head: { x: -0.5 * up } });
+    else if (!w3.done) { const ww = t < w2.end + 0.5 ? w2 : w3; placeV(Hh, ww.p, ww.yaw, ww.pose); }
+    else { const touch = sm(w3.end + 0.8, w3.end + 1.6, t) * (1 - sm(w3.end + 4.5, w3.end + 5.3, t)), look = sm(w3.end + 0.2, w3.end + 1.2, t);
+      placeV(Hh, w3.p, lerp(w3.yaw, Math.PI, sm(w3.end, w3.end + 0.8, t)), { armL: { x: -2.1 * touch, z: 0.2 }, armR: { x: -1.9 * touch, z: 0.2 }, lean: 0.12 * touch, head: { x: -0.5 * look } }); } }
   const fp = fig.group.position; const tg = V(fp.x, 0.008, fp.z);
   shotCam(V(tg.x - 0.012, 0.016, tg.z + 0.075), tg, 34, 0.04); };
 // 12. climbs the crumb (half its height): hands on, one knee up, stands on top; shrink 3 at 159.65 on the crumb
@@ -508,20 +542,39 @@ S[12] = (t, Hh) => { if (t < 159.65) crumbClimb(t, Hh); else placeV(Hh, CRUMB_TO
   shotCam(V(CRUMB.x + 0.030, 0.012, CRUMB.z + 0.040), V(CRUMB.x, 0.008, CRUMB.z), 34, 0.03); };
 
 // ant chapter (2.4 mm), on the crumb, then down to its east ledge and a fall into the seam
-const ANT_PATH = (t) => { const a = V(SEAM_W0 - 0.0002, 0, 0.0140), b = V(CRUMB.x + 0.0030, 0, CRUMB.z + 0.0060), c = V(CRUMB.x + 0.0018, 0, CRUMB.z + 0.0012);
-  const u = Math.min(1, Math.max(0, (t - 181) / 14)); const p = u < 0.5 ? VL(a, b, sm(0, 0.5, u)) : VL(b, c, sm(0.5, 1, u)); return onCrumb(p.x, p.z); };
+// the ant comes up the crumb's sunlit face toward the figure (on screen for the line at 185), stops a body length away,
+// feels the air, then walks across in front of it and away down the far side; a smooth path in time, no stops but the one
+const ANT_KEYS = [[180.0, 0.0039, -0.0010], [184.0, 0.0030, 0.0002], [187.5, 0.0023, 0.0011], [190.0, 0.00225, 0.00115], [195.5, 0.0002, 0.0023], [200.5, -0.0020, 0.0024], [205.0, -0.0039, 0.0016]];
+const antXZ = (t) => { const K = ANT_KEYS; t = Math.min(K[K.length - 1][0], Math.max(K[0][0], t)); let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
+  const P = (j) => { const k = K[Math.max(0, Math.min(K.length - 1, j))]; return [CRUMB.x + k[1], CRUMB.z + k[2]]; };
+  const u = (t - K[i][0]) / (K[i + 1][0] - K[i][0]), p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+  const STOP = (j) => (j === 2 || j === 3 || j === 0 ? 0 : 1);   // standing still at keys 2-3 (the stop), easing in at the start
+  const h = (a, b, c, d) => { const m1 = (c - a) * 0.5 * STOP(i), m2 = (d - b) * 0.5 * STOP(i + 1);
+    return (2 * u ** 3 - 3 * u ** 2 + 1) * b + (u ** 3 - 2 * u ** 2 + u) * m1 + (-2 * u ** 3 + 3 * u ** 2) * c + (u ** 3 - u ** 2) * m2; };
+  return [h(p0[0], p1[0], p2[0], p3[0]), h(p0[1], p1[1], p2[1], p3[1])]; };
+const ANT_PATH = (t) => { const [x, z] = antXZ(t); return onCrumb(x, z); };
+const antDist = (t) => { let d = 0, q = antXZ(ANT_KEYS[0][0]); for (let u = ANT_KEYS[0][0] + 0.05; u <= t; u += 0.05) { const r = antXZ(u); d += Math.hypot(r[0] - q[0], r[1] - q[1]); q = r; } return d; };
 S[13] = (t, Hh) => { const look = sm(161, 163, t); placeV(Hh, CRUMB_TOP, Math.PI + 0.4 * Math.sin((t - 160) * 0.3), { ...STAND, head: { x: -0.3 * look } });
   const u = ease((t - 160) / 20); shotCam(rel(CRUMB_TOP, Hh, lerp(1.2, 2.2, u), lerp(0.4, 1.4, u), lerp(-2.2, -3.4, u)), rel(CRUMB_TOP, Hh, 0, 0.5, 0), 40, 0.012); };
-S[14] = (t, Hh) => { placeV(Hh, CRUMB_TOP, Math.PI / 2 + 0.3, STAND); const ap = ANT_PATH(t); const ap2 = ANT_PATH(t + 0.05); antAt(t, ap, Math.atan2(ap2.x - ap.x, ap2.z - ap.z));
-  const mid = V(CRUMB.x + 0.0012, 0.0055, CRUMB.z + 0.002); shotCam(V(mid.x + 0.010, mid.y + 0.002, mid.z + 0.010), mid, 40, 0.012); };
-S[15] = (t, Hh) => { ant.visible = false; const u = ease((t - 205.5) / 12); const q = VL(CRUMB_TOP, CRUMB_LEDGE, u), p = onCrumb(q.x, q.z);
+S[14] = (t, Hh) => { const ap = ANT_PATH(t), a0 = ANT_PATH(t - 0.05), a1 = ANT_PATH(t + 0.05), spd = Math.hypot(a1.x - a0.x, a1.z - a0.z) / 0.1;
+  const fwd = spd > 1e-6 ? V(a1.x - a0.x, 0, a1.z - a0.z).normalize() : V(-1, 0, -0.9).normalize();
+  antAt(ap, fwd, antDist(t) / 0.00012, spd);
+  const al = ANT_PATH(t - 0.6), see = sm(181.5, 183.5, t);   // the figure turns to watch it (a beat behind), leans back as it stops close
+  const yaw = lerp(Math.PI / 2 + 0.3, Math.atan2(al.x - CRUMB_TOP.x, al.z - CRUMB_TOP.z), see), back = sm(187.0, 188.0, t) * (1 - sm(190.5, 192.0, t));
+  placeV(Hh, CRUMB_TOP, yaw, { ...STAND, lean: -0.18 * back, head: { x: 0.25 * see - 0.1 * back }, armL: { z: 0.42 + 0.3 * back }, armR: { z: 0.42 + 0.3 * back } });
+  const mid = V(CRUMB.x + 0.0016, 0.0068, CRUMB.z + 0.0026); shotCam(V(mid.x + 0.0125, mid.y + 0.0035, mid.z + 0.0125), mid, 40, 0.012); };
+S[15] = (t, Hh) => { ant.visible = false; const u = ease((t - 205.5) / 12); const q = VL(CRUMB_TOP, CRUMB_LEDGE, u), p = onCrumbFeet(q.x, q.z, 0.2 * Hh);
   placeV(Hh, p, Math.PI / 2, u < 1 ? walkPose((t - 205.5) * 8, 0.35 * (1 - sm(216.5, 217.5, t))) : { ...STAND, head: { x: 0.45 } });
   const fp = fig.group.position, tg = V(lerp(fp.x, SEAM_X, 0.35), lerp(fp.y + 0.0015, 0, 0.3), fp.z); shotCam(V(tg.x + 0.004, tg.y + 0.003, tg.z + 0.012), tg, 44, 0.012); };
 // 16. the slip (221.0) and a true-speed fall of about 6 mm (0.04 s) into the seam; sits up, stands, climbs the east wall
 const SEAM_LAND = V(SEAM_W0 + 0.0016, seamY, 0.0030), SEAM_E_LIP = V(SEAM_E0 + 0.0003, 0, 0.0028);
 S[16] = (t, Hh) => {
-  if (t < 221.0) placeV(Hh, CRUMB_LEDGE, Math.PI / 2, { ...STAND, head: { x: 0.45 } });
-  else if (t < 221.04) placeV(Hh, VL(CRUMB_LEDGE, SEAM_LAND, (t - 221.0) / 0.04), Math.PI / 2, { armL: { z: 1.4 }, armR: { z: 1.4 } });
+  const LEDGE = onCrumbFeet(CRUMB_LEDGE.x, CRUMB_LEDGE.z, 0.2 * Hh);
+  evAt("slip", 221.0); evAt("land", 221.65);
+  if (t < 221.0) placeV(Hh, LEDGE, Math.PI / 2, { ...STAND, head: { x: 0.45 } });
+  else if (t < 221.35) { const u = (t - 221.0) / 0.35; placeV(Hh, LEDGE.clone().add(V(0.25 * Hh * u * u, 0, 0)), Math.PI / 2, { armL: { z: 0.42 + 1.0 * u, x: -0.6 * u }, armR: { z: 0.42 + 1.1 * u, x: -0.4 * u }, lean: -0.35 * u, legR: { x: -0.5 * u }, head: { x: 0.45 - 0.6 * u } }); }
+  else if (t < 221.65) { const u = (t - 221.35) / 0.3, a = LEDGE.clone().add(V(0.25 * Hh, 0, 0));
+    const p = V(lerp(a.x, SEAM_LAND.x, u), lerp(a.y, seamY, u * u), lerp(a.z, SEAM_LAND.z, u)); placeV(Hh, p, Math.PI / 2, { armL: { z: 1.4, x: -0.6 }, armR: { z: 1.5, x: -0.4 }, lean: -0.35 - 0.5 * u, legL: { x: -0.6 * u, k: 0.4 * u }, legR: { x: -0.9 * u, k: 0.6 * u }, head: { x: -0.2 } }); }
   else if (t < 224.6) { const sit = 1 - sm(222.4, 224.0, t); place(Hh, SEAM_LAND.x, seamY - 0.6 * Hh * sit * 0.4, SEAM_LAND.z, Math.PI / 2, { legL: { x: -1.5 * sit, k: 0.3 * sit }, legR: { x: -1.4 * sit, k: 0.2 * sit }, armL: { z: 0.6, x: 0.5 * sit }, armR: { z: 0.6, x: 0.5 * sit }, lean: -0.3 * sit }); }
   else { const w = walk(t, 224.6, SEAM_LAND, V(SEAM_E0 - 0.0006, seamY, 0.0029), Hh); const climb = ease((t - (w.end + 0.1)) / 1.8);
     if (!w.done || climb <= 0) placeV(Hh, w.p, w.yaw, w.pose);
@@ -532,21 +585,34 @@ S[16] = (t, Hh) => {
 const REACH = 0.00006;
 const DROP_STOP = (() => { const d = V(-0.0018 - DROP.x, 0, 0.0002 - DROP.z).normalize(); return V(DROP.x + d.x * (DROP_R * 0.97 + REACH), 0, DROP.z + d.z * (DROP_R * 0.97 + REACH)); })();
 const SQZ_IN = V(DROP.x - DROP_R - 0.00025, 0, 0.00022), SQZ_MID = V(DROP.x, 0, 0.00018), SQZ_OUT = V(DROP.x + DROP_R + 0.00020, 0, 0.00030);
-S[17] = (t, Hh) => { placeV(Hh, SEAM_E_LIP, -Math.PI / 2 + 0.2, { ...STAND, head: { x: 0.35 } });
+S[17] = (t, Hh) => { const back = sm(231.0, 232.5, t) * (1 - sm(236.5, 238.0, t)), dust = sm(238.0, 238.4, t) * (1 - sm(240.4, 240.8, t)), go = sm(242.0, 244.0, t);
+  placeV(Hh, SEAM_E_LIP, -Math.PI / 2 + 0.2 + 1.1 * back + 0.5 * go, { armL: { z: 0.42, x: -0.5 * dust + 0.15 * dust * Math.sin(t * 14) }, armR: { z: 0.42, x: -0.4 * dust - 0.15 * dust * Math.sin(t * 14) }, head: { x: 0.35 + 0.15 * back - 0.25 * go } });
   shotCam(V(SEAM_E_LIP.x - 0.0001, 0.0004, SEAM_E_LIP.z - 0.0015), V(SEAM_E_LIP.x - 0.00045, 0.0000, SEAM_E_LIP.z), 40, 0.004); };
-S[18] = (t, Hh) => { const w = walk(t, 305.5, SEAM_E_LIP, SQZ_IN, Hh); placeV(Hh, w.p, w.yaw, w.pose);
-  const fp = fig.group.position; shotCam(V(fp.x - 0.0004, 0.0009, 0.0040), V(lerp(fp.x, DROP.x, 0.4), 0.0003, 0.0006), 46, 0.003); };
+S[18] = (t, Hh) => { const w = walk(t, 246.5, SEAM_E_LIP, SQZ_IN, Hh); placeV(Hh, w.p, w.done ? lerp(w.yaw, Math.atan2(DROP.x - SQZ_IN.x, DROP.z - SQZ_IN.z), sm(w.end, w.end + 0.8, t)) : w.yaw, w.pose);
+  const fp = fig.group.position.clone(); fp.y = 0; const tg = VL(fp.clone().add(V(0, 0.6 * Hh, 0)), V(DROP.x, 0.00035, DROP.z), 0.3);
+  shotCam(V(fp.x - 0.0007, 0.00055, Math.max(fp.z + 0.0016, 0.0012)), tg, 44, 0.003); };
 // the hand: pressed in from 263.0 (dimple), stuck from 280.0, free at 309.0
 const hold = (t) => ({ press: sm(263.0, 266.0, t), pull: sm(280.5, 281.2, t), free: sm(308.8, 309.1, t) });
 S[19] = S[20] = S[21] = (t, Hh) => {
   const w = walk(t, 260.5, SQZ_IN, DROP_STOP, Hh); const { press, pull, free } = hold(t);
-  const twist = t > 300 ? Math.sin((t - 300) * 5) * 0.25 * (1 - free) : 0, lean = t > 300 ? -0.25 * (1 - free) : -0.1 * pull;
+  // stuck: it tugs back in slow heaves (281-300), then harder and faster with a twist (300-309); the water's skin stretches after the hand
+  const heave = t < 300 ? Math.max(0, Math.sin((t - 281.2) * 1.55)) ** 2 : Math.max(0, Math.sin((t - 300) * 4.2)) ** 2;
+  const tug = pull * (1 - free) * (t < 300 ? 0.7 : 1.0) * heave, twist = t > 300 ? Math.sin((t - 300) * 5) * 0.25 * (1 - free) : 0;
+  const lean = -0.1 * pull * (1 - free) - 0.48 * tug;
+  if (pull > 0 && free < 1 && heave > 0.97 && Math.max(0, Math.sin((t - 1 / 30 - (t < 300 ? 281.2 : 300)) * (t < 300 ? 1.55 : 4.2))) ** 2 <= 0.97) EV.push("tug");
   let p = w.p.clone(); if (t > 309.0) { const u = ease((t - 309.0) / 0.8); p = VL(p, VL(SQZ_MID, SQZ_OUT, 0.15), u); }
   const yaw = t > 309.0 ? lerp(Math.atan2(DROP.x - DROP_STOP.x, DROP.z - DROP_STOP.z), Math.PI / 2, ease((t - 309.0) / 0.5)) : w.done ? lerp(w.yaw, Math.atan2(DROP.x - p.x, DROP.z - p.z), sm(w.end, w.end + 0.6, t)) : w.yaw;
-  placeV(Hh, p, yaw, w.done ? { armL: { x: -1.5 * press * (1 - free), z: 0.5 - 0.3 * press, e: 0.1 }, armR: { z: 0.42 }, lean, tilt: twist * 0.3, legR: { x: 0.3 * pull * (1 - free) }, legL: { x: -0.2 * pull * (1 - free), k: 0.3 * pull * (1 - free) }, head: { y: -0.4 * press } } : w.pose);
+  placeV(Hh, p, yaw, w.done ? { armL: { x: (-1.5 - 0.25 * tug) * press * (1 - free), z: 0.5 - 0.3 * press, e: 0.1 * (1 - tug) }, armR: { z: 0.42 + 0.5 * tug, x: 0.3 * tug }, lean, tilt: twist * 0.3,
+    legR: { x: (0.3 + 0.35 * tug) * pull * (1 - free) }, legL: { x: (-0.2 - 0.25 * tug) * pull * (1 - free), k: (0.3 + 0.3 * tug) * pull * (1 - free) }, head: { y: -0.4 * press, x: -0.2 * tug } } : w.pose);
   const hw = handWorld(-1), hl = drop.worldToLocal(hw.clone()), dd = (hl.length() - DROP_R) * 0.9;
-  const dent = t > 263 && free < 1 ? Math.max(0, -dd + 0.00002 * press) + 0.000025 * press - 0.00002 * pull * Math.max(0, Math.sin((t - 300) * 5)) : 0;
-  dentDrop(hw, dent, 0.00009);
+  evAt("free", 309.0);
+  let dent = 0, rad = 0.00009;
+  if (t > 263 && free < 1) {
+    if (pull <= 0) dent = Math.max(0, -dd + 0.00002 * press) + 0.000025 * press;           // pressing in: a dimple
+    else { dent = -Math.max(0, dd) + 0.000012; rad = 0.00007 + 0.8 * Math.max(0, dd); }   // stuck: the skin reaches out and follows the hand
+  } else if (t >= 309.0 && t < 310.0) { const k = t - 309.0; dent = 0.000018 * Math.sin(k * 34) * Math.exp(-k * 6); }   // snaps back and wobbles
+  const onSkin = drop.localToWorld(hl.clone().normalize().multiplyScalar(DROP_R));   // the point of the skin under the hand
+  dentDrop(onSkin, dent, rad);
   mite.position.x = -0.0013 + 0.00003 * Math.sin(t * 0.2); mite.rotation.y = 0.6 + 0.2 * Math.sin(t * 0.13);
   const dir = V(DROP.x - DROP_STOP.x, 0, DROP.z - DROP_STOP.z).normalize(), perp = V(dir.z, 0, -dir.x);   // side-on: hand and water wall in one frame
   const c = DROP_STOP.clone().addScaledVector(dir, 0.00005); c.y = 0.00015; const gap = (v) => { v.z = Math.max(v.z, 0.00006); return v; };   // never inside the runner
@@ -555,21 +621,42 @@ S[19] = S[20] = S[21] = (t, Hh) => {
 
 // hair chapter (37 um): the hair log, the flake that shades and then lands as a ramp, the climb over
 const P5 = V(SQZ_OUT.x, 0, SQZ_OUT.z), HAIR_W = V(HAIR_X - HAIR_R - 0.000045, 0, MT.z), HAIR_E = V(HAIR_X + HAIR_R + 0.000006, 0, MT.z);
-const flakeAt = (t) => { if (t < 330) { flake.visible = false; return; } flake.visible = true;
+// the flake (a clump about 80 um across) lands leaning on the hair's west side at 35 degrees, a real ramp: its top edge rests
+// on the hair about 44 um up, beside the figure (z offset) so it never lands on it
+const FZ = MT.z - 0.00005, F_SC = 2.2, F_UP = V(Math.cos(0.61), Math.sin(0.61), 0), F_C = V(HAIR_X - 0.000066, 0.000022, FZ);
+const F_Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, 1), F_UP, V(0, 0, 1).cross(F_UP).normalize()));
+const flakeAt = (t) => { if (t < 330) { flake.visible = false; return; } flake.visible = true; flake.scale.setScalar(F_SC);
   const u = Math.min(1, (t - 330) / 22), drift = V(Math.sin(t * 1.3) * 0.00002 * (1 - u), 0, Math.cos(t * 0.9) * 0.00002 * (1 - u));
-  flake.position.copy(VL(V(FLAKE_REST.p.x - 0.00004, 0.00028, FLAKE_REST.p.z + 0.00003), FLAKE_REST.p, ease(u))).add(drift);
-  flake.rotation.set(lerp(-1.2, -0.78, ease(u)) + Math.sin(t * 2) * 0.3 * (1 - u), lerp(0.4, Math.PI / 2, ease(u)), 0, 'YXZ'); };
-S[22] = (t, Hh) => { const w = walk(t, 310.8, P5, HAIR_W, Hh * 1.4); placeV(Hh, w.p, w.yaw, w.done ? { ...STAND, head: { x: -0.4 } } : w.pose); flakeAt(t);
+  flake.position.copy(VL(V(F_C.x - 0.00004, 0.00028, F_C.z + 0.00003), F_C, ease(u))).add(drift);
+  const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.2 + Math.sin(t * 2) * 0.3, 0.4 + Math.sin(t * 0.7) * 0.3, 0, 'YXZ'));
+  flake.quaternion.copy(q0).slerp(F_Q, ease(u)); };
+const F_ON = (d) => F_C.clone().addScaledVector(F_UP, d).add(V(-Math.sin(0.61), Math.cos(0.61), 0).multiplyScalar(0.0000022));   // a point on the flake's upper face, d along the slope
+const F_D0 = -F_C.y / Math.sin(0.61), F_BOT = F_ON(F_D0).setY(0), F_TOP = F_ON(0.000030);
+const HAIR_IN = HAIR_W.clone().add(P5.clone().sub(HAIR_W).setY(0).normalize().multiplyScalar(0.00030));   // just outside the frame
+S[22] = (t, Hh) => { const w = walk(t, 315.0, HAIR_IN, HAIR_W, Hh * 1.4); placeV(Hh, w.p, w.yaw, w.done ? { ...STAND, head: { x: -0.4 } } : w.pose); flakeAt(t);
   shotCam(V(HAIR_W.x - 0.00012, 0.00004, MT.z + 0.00014), V(HAIR_X, 0.00003, MT.z), 40, 0.0004); };
 S[23] = (t, Hh) => { const tryUp = sm(332, 334, t) * (1 - sm(335, 336.5, t)); placeV(Hh, HAIR_W, Math.PI / 2, { armL: { x: -2.5 * tryUp, z: 0.2 }, armR: { x: -2.5 * tryUp, z: 0.2 }, head: { x: -0.5 * sm(338, 339, t) } }); flakeAt(t);
   shotCam(V(HAIR_W.x - 0.00008, 0.00002, MT.z + 0.00010), V(HAIR_X, 0.00004, MT.z), 42, 0.0003); };
-S[24] = (t, Hh) => { const test = sm(352, 354, t); placeV(Hh, VL(HAIR_W, V(HAIR_W.x + 0.000006, 0, MT.z), test), Math.PI / 2, { legR: { x: -0.6 * test * (1 - sm(358, 360, t)), k: 0.4 * test }, armL: { z: 0.5 }, armR: { z: 0.5 } }); flakeAt(t);
+S[24] = (t, Hh) => { const test = sm(352, 354, t); placeV(Hh, VL(HAIR_W, V(HAIR_W.x, 0, MT.z - 0.000008), test), lerp(Math.PI / 2, Math.PI, sm(351, 352.5, t)), { legR: { x: -0.6 * test * (1 - sm(358, 360, t)), k: 0.4 * test }, armL: { z: 0.5 }, armR: { z: 0.5 } }); flakeAt(t);
   shotCam(V(HAIR_W.x - 0.00006, 0.000015, MT.z + 0.00008), V(HAIR_X - 0.00002, 0.00003, MT.z), 42, 0.0003); };
-S[25] = (t, Hh) => { flakeAt(t); const u = Math.min(1, Math.max(0, (t - 370.3) / 8.4));
-  const ramp0 = V(HAIR_W.x + 0.000006, 0, MT.z), top = V(HAIR_X, 2 * HAIR_R + 0.000002, MT.z);
-  const p = u < 0.65 ? VL(ramp0, top, ease(u / 0.65)) : VL(top, HAIR_E, ease((u - 0.65) / 0.35));
-  placeV(Hh, p, Math.PI / 2, u < 0.65 ? walkPose((t - 370.3) * 6, 0.35) : { armL: { z: 1.0 }, armR: { z: 1.0 }, lean: -0.2 });
-  shotCam(V(HAIR_X - 0.00003, 0.00012, MT.z - 0.00016), V(HAIR_X, 0.00004, MT.z), 40, 0.0003); };   // from the open side: the key covers +z here
+// the climb: to the foot of the flake, up its face, a pull up onto the hair, across, and a hop down the east side
+const surfY = (x, z) => { flake.updateMatrixWorld(true); hairMesh.updateMatrixWorld(true); RAY.set(V(x, 0.001, z), V(0, -1, 0)); const h = RAY.intersectObjects([flake, hairMesh])[0]; return h ? h.point.y : 0; };
+S[25] = (t, Hh) => { flakeAt(t);
+  const A = V(HAIR_W.x, 0, MT.z - 0.000008), HT = V(HAIR_X, 2 * HAIR_R, FZ), HE = V(HAIR_E.x, 0, FZ);
+  const seg = (a, b, t0, t1) => ease((t - t0) / (t1 - t0)); let p, yaw = Math.PI / 2, pose;
+  if (t < 371.8) { const u = seg(0, 0, 370.3, 371.8); p = VL(A, F_BOT, u); yaw = Math.atan2(F_BOT.x - A.x, F_BOT.z - A.z); pose = walkPose((t - 370.3) * 9, 0.32 * Math.sin(Math.PI * Math.min(1, u * 1.2))); }
+  else if (t < 374.8) { const u = (t - 371.8) / 3.0; p = F_ON(lerp(F_D0, 0.000030, u)); p.y = Math.max(0, p.y); pose = { ...walkPose((t - 371.8) * 7, 0.3), lean: 0.25 }; }
+  else if (t < 376.2) { const u = ease((t - 374.8) / 1.4), y = lerp(F_TOP.y, HT.y, u);   // up the hair's curved side, never through it
+    p = V(lerp(F_TOP.x, HAIR_X - Math.sqrt(Math.max(0, HAIR_R ** 2 - (y - HAIR_R) ** 2)) - 0.000004 * (1 - u), u), y, FZ);
+    pose = { armL: { x: -2.6 * (1 - u) - 0.3, z: 0.2 }, armR: { x: -2.6 * (1 - u) - 0.3, z: 0.2 }, legL: { x: -1.2 * Math.sin(u * 3.14), k: 1.4 * Math.sin(u * 3.14) }, lean: 0.35 * (1 - u) }; }
+  else if (t < 377.3) { const u = (t - 376.2) / 1.1, x = lerp(HT.x - 0.00001, HT.x + 0.000018, u); p = V(x, surfY(x, FZ), FZ); pose = walkPose((t - 376.2) * 7, 0.28); }
+  else if (t < 378.1) { const u = (t - 377.3) / 0.8, x = lerp(HT.x + 0.000018, HE.x, u), y0 = surfY(HT.x + 0.000018, FZ);
+    p = V(x, Math.max(0, lerp(y0, 0, u * u) + 0.000012 * Math.sin(Math.PI * u)), FZ); pose = { armL: { z: 1.0, x: -0.3 }, armR: { z: 1.0, x: -0.3 }, legL: { x: -0.5 * Math.sin(Math.PI * u), k: 0.6 * Math.sin(Math.PI * u) }, legR: { x: -0.4 * Math.sin(Math.PI * u), k: 0.5 * Math.sin(Math.PI * u) } }; }
+  else { const k = sm(378.1, 378.25, t) * (1 - sm(378.3, 378.8, t)); p = HE.clone(); pose = { legL: { x: -0.5 * k, k: 0.9 * k }, legR: { x: -0.5 * k, k: 0.9 * k }, rise: -0.1 * k, armL: { z: 0.42 }, armR: { z: 0.42 } }; }
+  evAt("land", 378.1);
+  placeV(Hh, p, yaw, pose);
+  const cu = ease((t - 375.6) / 2.2);   // the camera rises and swings east to keep the figure as it goes over and down
+  shotCam(VL(V(HAIR_X - 0.00006, 0.00011, FZ - 0.00019), V(HAIR_X + 0.00013, 0.00013, FZ - 0.00006), cu), VL(V(HAIR_X - 0.00002, 0.000035, FZ), V(HAIR_X + 0.00001, 0.00003, FZ - 0.00001), cu), 40, 0.0003); };   // ends looking west, away from the key's mirror   // from the open side: the key covers +z here
 
 // cell chapter (4.6 um): the tile's low hills, a blood cell for scale (2D inset), a germ, the last steps to the key
 const P6 = HAIR_E.clone(), AT_KEY = V(MT.x - 0.0000019, 0, MT.z);
@@ -608,17 +695,18 @@ const SHOTS = [[1, 0], [2, 3], [3, 10], [4, 17], [5, 28], [6, 40], [7, 52], [8, 
 const shotAt = (t) => { for (let i = SHOTS.length - 2; i >= 0; i--) if (t >= SHOTS[i][1]) return SHOTS[i][0]; return 1; };
 
 const frameAt = (t) => {
-  const n = shotAt(t), Hh = sizeAt(t); ghost.group.visible = false; ant.visible = false;
+  const n = shotAt(t), Hh = sizeAt(t); ghost.group.visible = false; ant.visible = false; T_NOW = t; PH = null; EV = []; CUR_SHOT = n;
   if (n !== 19 && n !== 20 && n !== 21) dentDrop(DROP, 0, 1);
-  if (n < 22 || n > 25) flake.visible = n >= 26; if (n >= 26) { flake.position.copy(FLAKE_REST.p); flake.rotation.set(-0.78, Math.PI / 2, 0, 'YXZ'); }
+  if (n < 22 || n > 25) flake.visible = n >= 26; if (n >= 26) { flake.scale.setScalar(1); flake.position.copy(FLAKE_REST.p); flake.rotation.set(-0.78, Math.PI / 2, 0, 'YXZ'); }
   keysAt(t); fig.group.visible = n !== 34;
   S[n](t, Hh);
   if (!window.__NORENDER) renderer.render(scene, cam);
   const proj = (v) => { const p = v.clone().project(cam); return [(p.x * 0.5 + 0.5) * W, (-p.y * 0.5 + 0.5) * H, p.z < 1 ? 1 : 0]; };
   const fpos = fig.group.position.clone(), s = fig.group.scale.x;
   return { shot: n, t, H: Hh, cd: countdown(t), figTop: proj(fpos.clone().add(V(0, 1.90 * s, 0))), figMid: proj(fpos.clone().add(V(0, 1.1 * s, 0))), figFoot: proj(fpos.clone().add(V(0, FOOT * s, 0))),
-    coinL: proj(COIN.clone().add(V(-COIN_R, 0, 0))), coinR: proj(COIN.clone().add(V(COIN_R, 0, 0))), key: proj(keyWorld(TOOTH)), chairFoot: proj(LAND), W, H };
+    coinL: proj(COIN.clone().add(V(-COIN_R, 0, 0))), coinR: proj(COIN.clone().add(V(COIN_R, 0, 0))), key: proj(keyWorld(TOOTH)), chairFoot: proj(LAND), W, H,
+    ph: PH, ev: EV, figVis: fig.group.visible, ant: ant.visible ? proj(ant.position) : null, antSpd: ant.visible ? ANT_SPD : 0 };
 };
 window.P = { frame: (i) => frameAt(i / FPS), at: (t) => frameAt(t) };
 window.READY = true;
-window.__S = { drop, ghost, scene, cam, fig, THREE, frameAt, keyWorld, CONTACT, TOOTH, MT, LAND, COIN, CRUMB };
+window.__S = { drop, ghost, scene, cam, fig, THREE, frameAt, keyWorld, CONTACT, TOOTH, MT, LAND, COIN, CRUMB, flake, hairMesh, HAIR_W, HAIR_E, HAIR_X, HAIR_R, crumbY, CRUMB_TOP };

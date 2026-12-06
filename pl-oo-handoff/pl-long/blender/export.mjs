@@ -74,7 +74,7 @@ for (let b = Math.floor(I0 / BL); b * BL < I1; b++) {
         const rec = [Array.from(m.matrixWorld.elements, (v) => +v.toPrecision(9)), vis], key = JSON.stringify(rec);
         if (prev[m.userData.__id] !== key) { parts[m.userData.__id] = rec; prev[m.userData.__id] = key; } });
       let gop = 0; ghost.group.traverse((m) => { if (m.isMesh) gop = m.material.opacity; });
-      const dn = drop.userData.dent && drop.userData.dent[3] > 0 ? drop.userData.dent.map((v) => +v.toPrecision(9)) : null;
+      const dn = drop.userData.dent && drop.userData.dent[3] !== 0 ? drop.userData.dent.map((v) => +v.toPrecision(9)) : null;
       res.push({ ...o, i, cam: { pos: cam.position.toArray(), quat: cam.quaternion.toArray(), fov: cam.fov, aspect: cam.aspect, near: cam.near }, parts, figPos: fig.group.position.toArray(), figScale: fig.group.scale.x, ghostOp: gop, dent: dn });
     }
     return res; }, [b * BL, Math.min((b + 1) * BL, 16500)]);

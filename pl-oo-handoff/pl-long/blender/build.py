@@ -240,6 +240,8 @@ def per_frame(i):
         sz = o["diag"] * max(o.matrix_world.to_scale()) / K
         o.visible_shadow = not (micro and sz > lim) and o.get("cast0", True) and o.visible_camera
     for m in ghost_mats: m.node_tree.nodes["ghostmix"].inputs[0].default_value = f.get("ghostOp", 0.18)
+    # the seam and ledge shots sit in the crumb's and the tile edge's shade: lift them to match the chapters around them
+    sc.view_settings.exposure = float(os.environ.get("EXPO", "0.0")) + {14: 0.2, 15: 0.6, 16: 0.6, 17: 0.6, 18: 1.4}.get(f["shot"], 0.0)
     if drop_obj is not None:
         v = drop_base.copy(); d = f.get("dent")
         if d:
@@ -273,4 +275,6 @@ for i in want:
     if i >= 16200: continue   # the end card (540 s on) is drawn in the finish, not rendered
     p = f"{OUT}/{i:05d}.png"
     if os.path.exists(p) and os.path.getsize(p) > 0: continue
+    cut = any(j in F and F[j]["shot"] != F[i]["shot"] for j in (i - 1, i + 1))   # no motion blur across a cut (it smeared the frame either side)
+    sc.render.use_motion_blur = not cut
     t = time.time(); sc.frame_set(i + 1); per_frame(i); focus(i); sc.render.filepath = p; bpy.ops.render.render(write_still=True); print("frame", i, round(time.time() - t, 1), "s", flush=True)

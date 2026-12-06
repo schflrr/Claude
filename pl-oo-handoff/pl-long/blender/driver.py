@@ -3,13 +3,14 @@ block when idle, fetch its segment to seg/, repeat; terminate the pod when the q
 segment in seg/ are skipped, and a pod still busy is waited for and its segments fetched first.
 Usage: python driver.py PODS_JSON JOB_TGZ   (PODS_JSON: [{"id","tok"}, ...])"""
 import json, os, re, statistics, subprocess, sys, threading, time, urllib.request
-HERE = os.path.dirname(os.path.abspath(__file__)); SEG = os.path.join(HERE, "../seg"); os.makedirs(SEG, exist_ok=True)
+HERE = os.path.dirname(os.path.abspath(__file__)); SEG = os.environ.get("SEGDIR", os.path.join(HERE, "../seg")); os.makedirs(SEG, exist_ok=True)
 PODS, TGZ = json.load(open(sys.argv[1])), sys.argv[2]
 ENV = {"SPP": "12", "RES": "1.0", "DEVICE": "OPTIX"}
 # the queue: heaviest chapters first so the tail is short; 107-109 together (the end card reuses frame 16199); 0-1 wait for the voice-over
 w = lambda b: 2 if 76 <= b <= 98 or 52 <= b <= 66 else 1
 items = [[b] for b in sorted(set(range(2, 107)), key=lambda b: -w(b))] + [[107, 108, 109]]
 if os.environ.get("VO"): items.append([0, 1])   # the cold open (captions match the voice-over script)
+if os.environ.get("BLOCKS"): items = [[int(b)] for b in os.environ["BLOCKS"].split(",")]   # a re-render pass: just these blocks, in this order
 have = lambda b: os.path.exists(f"{SEG}/B{b:03d}.mp4")
 lock = threading.Lock(); claimed = set()
 def pop(n=1):   # up to n queue items as one job, so a pod keeps working through its whole share even if this driver dies
@@ -79,4 +80,4 @@ for p in PODS:   # after a restart: a pod already busy keeps its block; claim it
 ts = [threading.Thread(target=run, args=(p,)) for p in PODS]
 for t in ts: t.start()
 for t in ts: t.join()
-log("ALLDONE", sum(have(b) for b in range(110)), "of 110 segments")
+log("ALLDONE", sum(have(b) for x in items for b in x), "of", sum(len(x) for x in items), "queued segments")
