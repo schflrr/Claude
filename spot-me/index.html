@@ -1,4 +1,3 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,6 +6,14 @@
 <title>Spot Me</title>
 <meta name="description" content="See who's online and training, log workouts and find a lifting partner at your level.">
 <meta name="theme-color" content="#0e0d0c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Spot Me">
+<meta name="format-detection" content="telephone=no">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -41,6 +48,19 @@
       <h1 class="h2">Who's training</h1>
       <button type="button" class="btn btn-brand btn-sm" data-log>+ Log workout</button>
     </div>
+    <div class="gutter container" id="installBanner" hidden>
+      <div class="card install-card">
+        <img src="icons/icon-192.png" alt="" width="44" height="44">
+        <div class="grow"><strong>Get the Spot Me app</strong><span class="small muted">Full screen, one tap from your home screen.</span></div>
+        <button type="button" class="btn btn-brand btn-sm" id="installGo">Install</button>
+        <button type="button" class="icon-btn" id="installX" aria-label="Not now">✕</button>
+        <ol class="install-steps small" id="installSteps" hidden>
+          <li>Tap <strong>Share</strong> <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 12v8h14v-8"/></svg> in Safari's toolbar.</li>
+          <li>Choose <strong>Add to Home Screen</strong>.</li>
+          <li>Open Spot Me from your home screen.</li>
+        </ol>
+      </div>
+    </div>
     <div class="gutter container">
       <section class="card online-card" aria-labelledby="onlineHead">
         <div class="online-head">
@@ -48,7 +68,7 @@
           <div class="seg seg-sm" id="myStatus" role="group" aria-label="Your status"></div>
         </div>
         <ul class="online-list" id="onlineList"></ul>
-        <p class="small muted" id="onlineNote" hidden>Live list needs people signed in to Claude with access to this page. Sample members show for now.</p>
+        <p class="small muted" id="onlineNote" hidden>Sample members show here until live accounts are switched on.</p>
       </section>
     </div>
     <div class="gutter container feed-layout">
@@ -484,7 +504,6 @@
 <script src="js/config.js"></script>
 <script src="js/halftone.js"></script>
 <script type="module" src="js/board.js"></script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
-
-</body></html>

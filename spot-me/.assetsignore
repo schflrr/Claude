@@ -4,3 +4,7 @@ package.json
 README.md
 wrangler.jsonc
 .assetsignore
+docs
+.worker
+.gitignore
+sw.js.map

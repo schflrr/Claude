@@ -71,7 +71,18 @@ fills your own log with sample history so you can see the charts, and the profil
    `supabase functions deploy spotme --no-verify-jwt`, then the same for `spotme-train`, `spotme-reminders` and `spotme-calendar`.
 5. **Schedule reminders.** Store CRON_KEY in Vault, then run the commented `cron.schedule` block at the bottom of `schema.sql`.
 6. **Point the site at the project.** Fill in `js/config.js` with the project URL and the publishable key.
-7. **Host the site.** It's a static folder: `npx wrangler deploy` from `spot-me/` (Cloudflare), Netlify, or any static host.
+7. **Host the site.** It's a static folder: `npx wrangler deploy` from `spot-me/` (Cloudflare Workers with static assets), Netlify,
+   or any static host. Where the asset upload can't be used, `python3 scripts/build-worker.py && (cd .worker && npx wrangler deploy)`
+   bundles every file into a single Worker script instead. That's how https://spot-me.arzateruben22.workers.dev is deployed.
+
+## The app
+
+Spot Me installs from the website as an app (a PWA): its own icon, full screen with no browser bars, and it opens on a bad gym connection.
+- **iPhone:** in Safari tap Share, then **Add to Home Screen**. The Home tab shows these steps once.
+- **Android and desktop Chrome:** the Home tab shows an **Install** button.
+- **Files:** `manifest.webmanifest`, `icons/`, `sw.js` (offline: pages network-first, own files and fonts cached; the database and sign-in are never cached), and `js/app.js` (install prompt, the "Log a workout" home-screen shortcut).
+- **Bump the cache:** change `CACHE` in `sw.js` when a release must reach installed apps immediately. Otherwise they update on the next launch.
+- **Preview:** `docs/app-preview.png`.
 
 ## Keeping leaderboards honest
 
