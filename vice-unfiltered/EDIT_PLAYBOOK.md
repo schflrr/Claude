@@ -66,6 +66,7 @@ SFX laid over a meme hold or freeze should land about level with the voice (-14 
   `really-clean`, `really-n-quack` for no-campaign only; `surprise-mother-quack` for campaigns).
   Swears that can't be cut out get the `bleep` job event (`{"type": "bleep", "from": .., "to": ..}`): the original is
   hard-muted for exactly that word and the quack plays on top (Steve 05 Pays Him).
+- **Only caption what's clearly said.** When speech is slurred and the ASR models disagree (Stable Ronaldo 03 ABCs), subtitle only the clear parts and make no claim on screen or in titles that depends on the unclear part; let the moment speak (approved 2026-12-06).
 - **Never fake a before/after.** A glow-up clip needs the finished look on camera; if the footage stops mid-cut, make the
   moments that are really there and ask the owner for the later timestamp (Steve haircut stream, 2026-12-03).
 
@@ -80,7 +81,7 @@ SFX laid over a meme hold or freeze should land about level with the voice (-14 
 | Pitched SFX: a library sound pitched up (squeaky) or down (heavy) with rubberband | A tiny or silly moment (squeak), or a slow-motion fail (deep) | (standing rule, 2026-12-05) |
 | Sad ending: dark grey freeze + oh-no-no-no laugh, fade to black | A real L at the end | Foltyn Robbery / First Drive |
 | Deal-with-it glasses + B&W freeze (+ Rizz) | A smug "I did it" right before it goes wrong | Emiru 01 |
-| Unimpressed / skeptical kid + "Really?" (+ static) | Someone says something ridiculous or contradictory | Gator, Aura, Emiru 04 |
+| Unimpressed / skeptical kid + "Really?" (+ static) | Someone says something ridiculous or contradictory; use `really-clean` when the clip already has a quack bleep | Gator, Aura, Emiru 04, Stable Ronaldo 03 |
 | Skeptical kid held ~1.7 s in silence (no sound) | Deadpan ending where the stare is the joke | Emiru 04 V6 |
 | Peter Griffin dunk + CapCut explosion (1 s) | A big score/hype beat mid-clip | Steve Sack Count |
 | Crying Jordan (team-jersey version when it's a team's L) + sad violin, held | Someone else's L (never the creator's) | Steve Sack Count |
