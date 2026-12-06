@@ -7,7 +7,7 @@
    Demo (config blank): sample sessions and a pretend sign-in, kept in localStorage. Same calls, same answers,
    so the board can't tell the difference. */
 
-import { LEVELS, checkSession, checkName, shortName, instantIn, ymdIn, contactIn, canJoinOpenTo } from "./levels.js";
+import { LEVELS, checkSession, checkName, shortName, instantIn, ymdIn, contactIn, canJoinOpenTo, checkReview, reviewOpen } from "./levels.js";
 import { checkStats } from "./standards.js";
 import { checkWorkout, checkComment, summarize, findPRs, statsFrom, boardScore, weekStart, todayIn, addDays, exerciseById, WLIMITS,
   flagsFor, countsOnBoards, trainingDays, checkResult, resultLooksWrong, maxesBoard, PAIR_CAP } from "./workouts.js";
@@ -273,7 +273,30 @@ function demo() {
     }
     saveDemo(db);
   }
+  if (!db.reviews) { db.reviews = sampleReviews(); saveDemo(db); }
   return db;
+}
+/* Demo: partner reviews between sample members, as if they'd trained together. */
+function sampleReviews() {
+  const at = (d) => new Date(Date.now() - d * 864e5).toISOString();
+  const R = (id, from, about, outcome, tags, note, d) => ({ id, session_id: "sample", from, about, outcome, tags, note, hidden: false, at: at(d), sample: true });
+  return [
+    R("rv1", "h6", "h1", "great", ["spotter", "easy"], "Maya talked me through my first 60 kg squat. Felt safe the whole time.", 1),
+    R("rv2", "h7", "h2", "great", ["pushed", "on_time"], "Dev doesn't let you skip the last set. Best push day in months.", 2),
+    R("rv3", "h1", "h5", "good", ["on_time", "form"], "Jonah fixed my deadlift setup in two minutes.", 3),
+    R("rv4", "h2", "h4", "great", ["spotter", "pushed"], "Rhea spots bench like a pro and keeps the pace up.", 2),
+    R("rv5", "h5", "h3", "good", ["easy"], "Sam was easy to train with and showed up early.", 5),
+    R("rv6", "h4", "h7", "great", ["form", "spotter"], "Leo's cues on squat depth helped a lot.", 4),
+    R("rv7", "h3", "h6", "great", ["easy", "on_time"], "Ana kept it fun. Already booked our next leg day.", 6),
+    R("rv8", "h1", "h2", "great", ["spotter"], "Spotted my heavy single and called the lift-off perfectly.", 7),
+    R("rv9", "h2", "h7", "good", ["pushed"], "Good energy, we hit every set we planned.", 8),
+  ];
+}
+function reviewsAbout(db, id, self) {
+  const rows = (db.reviews || []).filter((r) => r.about === id && r.outcome !== "no_show" && !r.hidden).sort((a, b) => b.at.localeCompare(a.at));
+  const tags = {}; rows.forEach((r) => r.tags.forEach((t) => { tags[t] = (tags[t] || 0) + 1; }));
+  return { count: rows.length, great: rows.filter((r) => r.outcome === "great").length, tags,
+    recent: rows.filter((r) => r.note).slice(0, 5).map((r) => ({ ...(self ? { id: r.id } : {}), from: shortName((personOf(db, r.from) || { name: "Member" }).name), outcome: r.outcome, tags: r.tags, note: r.note, at: r.at, sample: !!r.sample })) };
 }
 const saveDemo = (db) => store.set(DEMO_KEY, db);
 const pub = (p) => ({ id: p.id, name: shortName(p.name), level: p.level || null });
@@ -290,7 +313,7 @@ function memberOf(db, id) {
     : link.status === "accepted" ? "connected" : link.status === "pending" ? (link.from === me.id ? "outgoing" : "incoming") : link.from === me.id ? "outgoing" : "none";
   const open = connection === "self" || connection === "connected";
   return { id: m.id, name: shortName(m.name), level: m.level || null, connection, note: connection === "incoming" ? link.note : "", sample: id !== "me",
-    ...(open ? { sex: m.sex || null, stats: m.stats || {}, contact: m.contact || "" } : {}) };
+    ...(open ? { sex: m.sex || null, stats: m.stats || {}, contact: m.contact || "" } : {}), reviews: reviewsAbout(db, m.id, connection === "self") };
 }
 
 /* ── training (demo) ── */
@@ -426,6 +449,42 @@ const demoApi = {
     saveDemo(db); return { ok: true };
   },
   async calendarLink() { return { url: "" }; },
+  async toReview() {
+    const db = demo(), me = needMe(db);
+    const done = new Set((db.reviews || []).filter((r) => r.from === me.id).map((r) => `${r.session_id}:${r.about}`));
+    const items = db.sessions.filter((s) => !s.cancelled && reviewOpen(s.starts_at) && (s.host.id === me.id || s.partners.some((p) => p.id === me.id)))
+      .sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+      .map((s) => ({ session: { id: s.id, focus: s.focus, gym: s.gym, date: s.date, start_min: s.start_min, tz: s.tz, starts_at: s.starts_at },
+        people: [s.host, ...s.partners].filter((p) => p.id !== me.id && !done.has(`${s.id}:${p.id}`)).map(pub) }))
+      .filter((i) => i.people.length);
+    return { items };
+  },
+  async review(sessionId, subjectId, input) {
+    const db = demo(), me = needMe(db);
+    if (subjectId === me.id) fail("You can't review yourself.");
+    const c = checkReview(input); if (!c.ok) fail(c.reason);
+    const s = db.sessions.find((x) => x.id === sessionId);
+    if (!s || s.cancelled) fail("That session isn't there anymore.");
+    if (!reviewOpen(s.starts_at)) fail(Date.parse(s.starts_at) > Date.now() ? "You can review once the session has started." : "Reviews close 14 days after a session.");
+    const people = [s.host.id, ...s.partners.map((p) => p.id)];
+    if (!people.includes(me.id) || !people.includes(subjectId)) fail("You can only review people you were in a session with.");
+    if ((db.reviews || []).some((r) => r.session_id === s.id && r.from === me.id && r.about === subjectId)) fail("You've already reviewed them for this session.");
+    (db.reviews ||= []).push({ id: "rv" + Date.now(), session_id: s.id, from: me.id, about: subjectId, ...c.value, hidden: false, at: new Date().toISOString() });
+    saveDemo(db); return { ok: true };
+  },
+  async reviewHide(id) {
+    const db = demo(), me = needMe(db);
+    const r = (db.reviews || []).find((x) => x.id === id);
+    if (!r || r.about !== me.id) fail("You can only hide reviews about you.");
+    r.hidden = true; saveDemo(db); return { ok: true };
+  },
+  async reviewsWall() {
+    const db = demo();
+    return { reviews: (db.reviews || []).filter((r) => r.outcome !== "no_show" && !r.hidden && r.note).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 24).map((r) => {
+      const a = personOf(db, r.from) || { id: r.from, name: "Member" }, b = personOf(db, r.about) || { id: r.about, name: "Member" };
+      return { from: pub(a), about: pub(b), outcome: r.outcome, tags: r.tags, note: r.note, at: r.at, sample: !!r.sample };
+    }) };
+  },
   async member(id) { const db = demo(); const m = memberOf(db, id); if (!m) fail("That member isn't here."); return { member: m }; },
   async connect(id, note) {
     const db = demo(); const me = needMe(db);
@@ -727,6 +786,10 @@ const liveApi = {
   respond: (id, accept) => call("respond", { id, accept }),
   disconnect: (id) => call("disconnect", { id }),
   connections: () => call("connections"),
+  toReview: () => call("to_review"),
+  review: (sessionId, subjectId, r) => call("review", { session_id: sessionId, subject_id: subjectId, ...r }),
+  reviewHide: (id) => call("review_hide", { id }),
+  reviewsWall: () => call("reviews_wall"),
   logWorkout: (w) => call("log_workout", { workout: { ...w, tz: TZ } }, "spotme-train"),
   deleteWorkout: (id) => call("delete_workout", { id }, "spotme-train"),
   feed: (scope) => call("feed", { scope }, "spotme-train"),

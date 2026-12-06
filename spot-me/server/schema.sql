@@ -181,6 +181,22 @@ create table if not exists test_results (                -- Test Day: the host r
 create index if not exists test_results_session on test_results (session_id);
 create index if not exists test_results_board on test_results (event, status);
 
+create table if not exists lift_reviews (                -- partner reviews: only people who shared a session, after it started
+  id           uuid primary key default gen_random_uuid(),
+  session_id   uuid not null references lift_sessions (id) on delete cascade,
+  reviewer_id  uuid not null references lifters (id) on delete cascade,
+  subject_id   uuid not null references lifters (id) on delete cascade,
+  outcome      text not null check (outcome in ('great', 'good', 'no_show')),   -- no_show is never shown publicly
+  tags         text[] not null default '{}',
+  note         text not null default '' check (char_length(note) <= 200),
+  hidden_at    timestamptz,                                -- the reviewed member hid it
+  created_at   timestamptz not null default now(),
+  unique (session_id, reviewer_id, subject_id),
+  check (reviewer_id <> subject_id)
+);
+create index if not exists lift_reviews_subject on lift_reviews (subject_id, created_at desc);
+create index if not exists lift_reviews_recent on lift_reviews (created_at desc);
+
 -- ── plumbing (same as Lumevina) ──
 create table if not exists sent_messages (
   id       bigint generated always as identity primary key,
@@ -208,6 +224,7 @@ alter table workout_spots  enable row level security;
 alter table workout_comments enable row level security;
 alter table workout_confirms enable row level security;
 alter table test_results   enable row level security;
+alter table lift_reviews   enable row level security;
 alter table sent_messages  enable row level security;
 alter table request_log    enable row level security;
 drop policy if exists "own profile" on lifters;

@@ -32,6 +32,7 @@ index.html, css/, js/              the site (js/config.js: blank = demo mode)
   js/workouts.js                   shared training rules: checking a workout, est. max, records, stats, weeks, challenges, boards
   js/api.js                        sign-in + data calls, live (Supabase) or demo (localStorage)
   js/board.js                      the partner board, sheets, profile, people
+  js/reviews.js                    partner reviews: the four-step sheet, profile summaries, the 3D wall on the signed-out Feed
   js/train.js                      feed, log a workout, progress charts, leaderboards, challenges, messages, moderation
 server/schema.sql                  the database (the one migration)
 server/functions/spotme/           board, profile/stats, post/edit/delete, join/leave, report, connections, calendar link
@@ -47,7 +48,7 @@ scripts/test-levels.mjs            rule tests;  server/scripts/test-spotme.mjs, 
 ```sh
 cd spot-me
 npm start            # python3 -m http.server 8811, then open http://localhost:8811
-npm test             # 38 tests: shared rules + the functions against a fake database and email
+npm test             # 40 tests: shared rules + the functions against a fake database and email
 ```
 
 With `js/config.js` blank, the site runs in **demo mode**: labelled sample sessions and members stored in your
@@ -63,7 +64,7 @@ fills your own log with sample history so you can see the charts, and the profil
 1. **Create a Supabase project.** Under Authentication, turn on email sign-in and add your site URL to the redirect URLs.
 2. **Run the migration.** Paste `server/schema.sql` into the SQL editor and run it. It's safe to re-run, and it
    upgrades a database made from an earlier version (it adds the workout tables, `lifters.role`, `lift_sessions.lat/lng`,
-   the wider report types, and the verification tables: `workout_confirms`, `test_results`, and `workouts.flags`).
+   the wider report types, the verification tables: `workout_confirms`, `test_results`, and `workouts.flags`, and `lift_reviews`).
 3. **Set the secrets.**
    `supabase secrets set RESEND_API_KEY=... FROM_EMAIL="Spot Me <hello@your-domain>" SITE_URL=https://your-domain MODERATOR_EMAIL=... CRON_KEY=<24+ random characters>`.
    `REMIND_HOURS` is optional and defaults to 3.
@@ -83,6 +84,23 @@ Spot Me installs from the website as an app (a PWA): its own icon, full screen w
 - **Files:** `manifest.webmanifest`, `icons/`, `sw.js` (offline: pages network-first, own files and fonts cached; the database and sign-in are never cached), and `js/app.js` (install prompt, the "Log a workout" home-screen shortcut).
 - **Bump the cache:** change `CACHE` in `sw.js` when a release must reach installed apps immediately. Otherwise they update on the next launch.
 - **Preview:** `docs/app-preview.png`.
+
+## Tabs
+
+Four tabs (Feed · Partners · Sessions · You) in the header on desktop and in the bottom bar on phones, where only
+the open tab shows its label. **Log workout** sits in the header everywhere. Old links (`#board`, `#people`, `#mine`,
+`#progress`, `#home`) still work.
+
+## Partner reviews
+
+After a session has started, everyone in it can review the others once, for 14 days (Sessions → **Review your partners**).
+- **Four steps:** How'd it go (Great, Good, Didn't show) → Shout-outs (On time, Solid spotter, Pushed me, Knows form,
+  Easy to train with) → an optional note of up to 200 characters → Done. Contact details are refused, as on the board.
+- **Didn't show** goes to the moderators only. It never appears on a profile, and it emails `MODERATOR_EMAIL`.
+- **Profiles** show the count, the shout-out tally and recent notes. The person reviewed can hide any review of themselves.
+- **The wall:** signed-out visitors see a slow 3D wall of recent reviews with notes on the Feed. Hidden reviews, no-shows
+  and banned members never appear there. Demo mode shows sample reviews, labelled as samples.
+- **Upgrading:** re-run `server/schema.sql` (it adds `lift_reviews`) and redeploy `spotme`.
 
 ## Keeping leaderboards honest
 

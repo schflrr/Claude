@@ -211,4 +211,47 @@ await test("banned members can read but not post or join", async () => {
   assert.equal((await call("post", { session: session() }, "tok-d")).status, 403);
 });
 
+await test("reviews: only people who shared a started session, once each; no-shows stay private", async () => {
+  // a session that started two hours ago: C hosts, A and B joined, D was not there
+  const past = new Date(Date.now() - 2 * 36e5);
+  const [row] = (await db.from("lift_sessions").insert({ host_id: C, level: "intermediate", gym: "Forge", date: ymdIn(past, "UTC"), start_min: 600, tz: "UTC", starts_at: past.toISOString(), focus: "Pull", partners_wanted: 3, note: "", status: "open" }).select()).data;
+  await db.from("lift_partners").insert([{ session_id: row.id, lifter_id: A }, { session_id: row.id, lifter_id: B }]);
+  const todo = await call("to_review", {}, "tok-a");
+  const item = todo.items.find((i) => i.session.id === row.id);
+  assert.deepEqual(item.people.map((p) => p.id).sort(), [B, C].sort(), "everyone else in the session, never yourself");
+  assert.equal((await call("review", { session_id: row.id, subject_id: C, outcome: "great", tags: ["on_time", "spotter"], note: "Great spotter on heavy rows" })).status, 401);
+  assert.equal((await call("review", { session_id: row.id, subject_id: C, outcome: "great", note: "dm me @alexlifts" }, "tok-a")).status, 400);
+  assert.equal((await call("review", { session_id: row.id, subject_id: A, outcome: "great" }, "tok-a")).status, 400, "not yourself");
+  assert.equal((await call("review", { session_id: row.id, subject_id: C, outcome: "great", tags: ["on_time", "spotter"], note: "Great spotter on heavy rows" }, "tok-a")).status, 200);
+  assert.equal((await call("review", { session_id: row.id, subject_id: C, outcome: "good" }, "tok-a")).status, 409, "once per partner per session");
+  assert.equal((await call("review", { session_id: row.id, subject_id: C, outcome: "great" }, "tok-d")).status, 403, "D wasn't there");
+  assert.equal((await call("review", { session_id: row.id, subject_id: A, outcome: "great" }, "tok-d")).status, 403);
+  const sent = net.emails.length;
+  assert.equal((await call("review", { session_id: row.id, subject_id: C, outcome: "no_show", tags: ["pushed"], note: "never came" }, "tok-b")).status, 200);
+  assert.equal(net.emails.length, sent + 1, "moderators hear about no-shows");
+  assert.ok(!(await call("to_review", {}, "tok-a")).items.some((i) => i.session.id === row.id && i.people.some((p) => p.id === C)), "reviewed people drop off the list");
+  const m = (await call("member", { id: C }, "tok-d")).member;
+  assert.equal(m.reviews.count, 1, "the no-show isn't counted publicly");
+  assert.deepEqual(m.reviews.tags, { on_time: 1, spotter: 1 });
+  assert.equal(m.reviews.recent[0].from, "Alex R."); assert.equal(m.reviews.recent[0].id, undefined, "ids only for the member themselves");
+  const wall = (await call("reviews_wall")).reviews;
+  assert.equal(wall.length, 1); assert.equal(wall[0].about.name, "cal"); assert.ok(!JSON.stringify(wall).includes("never came"));
+  // the reviewed member can hide it; nobody else can
+  const own = (await call("member", { id: C }, "tok-c")).member.reviews.recent[0];
+  assert.equal((await call("review_hide", { id: own.id }, "tok-a")).status, 403);
+  assert.equal((await call("review_hide", { id: own.id }, "tok-c")).status, 200);
+  assert.equal((await call("member", { id: C }, "tok-d")).member.reviews.count, 0);
+  assert.deepEqual((await call("reviews_wall")).reviews, []);
+});
+
+await test("reviews: not before a session starts, not after 14 days, not on cancelled sessions", async () => {
+  const mk = async (when, status = "open") => {
+    const [r] = (await db.from("lift_sessions").insert({ host_id: C, level: "intermediate", gym: "Forge", date: ymdIn(when, "UTC"), start_min: 600, tz: "UTC", starts_at: when.toISOString(), focus: "Legs", partners_wanted: 2, note: "", status }).select()).data;
+    await db.from("lift_partners").insert({ session_id: r.id, lifter_id: A }); return r.id;
+  };
+  assert.equal((await call("review", { session_id: await mk(new Date(Date.now() + 36e5)), subject_id: C, outcome: "good" }, "tok-a")).status, 409);
+  assert.equal((await call("review", { session_id: await mk(new Date(Date.now() - 15 * 864e5)), subject_id: C, outcome: "good" }, "tok-a")).status, 409);
+  assert.equal((await call("review", { session_id: await mk(new Date(Date.now() - 36e5), "cancelled"), subject_id: C, outcome: "good" }, "tok-a")).status, 404);
+});
+
 console.log(`server: ${passed} tests passed`);

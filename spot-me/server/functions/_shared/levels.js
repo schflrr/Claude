@@ -188,3 +188,39 @@ export function openCounts(sessions) {
   sessions.forEach((s) => { if ((s.partners || []).length < s.partners_wanted && c[s.level] != null) c[s.level]++; });
   return c;
 }
+
+/* ── partner reviews: only people who were in the same session, after it starts ── */
+export const REVIEW_OUTCOMES = [
+  { id: "great", name: "Great", line: "Would train together again" },
+  { id: "good", name: "Good", line: "Solid session" },
+  { id: "no_show", name: "Didn't show", line: "Only you and the moderators see this" },
+];
+export const REVIEW_TAGS = [
+  { id: "on_time", name: "On time" },
+  { id: "spotter", name: "Solid spotter" },
+  { id: "pushed", name: "Pushed me" },
+  { id: "form", name: "Knows form" },
+  { id: "easy", name: "Easy to train with" },
+];
+export const REVIEW_LIMITS = { note: 200, windowDays: 14 };
+
+/** Can a session be reviewed now? From its start until REVIEW_LIMITS.windowDays later. */
+export function reviewOpen(startsAt, now = new Date()) {
+  const t = Date.parse(startsAt), n = now.getTime();
+  return Number.isFinite(t) && t <= n && n - t <= REVIEW_LIMITS.windowDays * 864e5;
+}
+
+/** Checks a review. Returns { ok: true, value: { outcome, tags, note } } or { ok: false, reason }. */
+export function checkReview(input) {
+  const r = input || {};
+  const outcome = String(r.outcome ?? "");
+  if (!REVIEW_OUTCOMES.some((o) => o.id === outcome)) return { ok: false, reason: "Pick how the session went." };
+  const raw = Array.isArray(r.tags) ? r.tags.map(String) : [];
+  if (raw.some((t) => !REVIEW_TAGS.some((x) => x.id === t))) return { ok: false, reason: "Pick shout-outs from the list." };
+  const tags = outcome === "no_show" ? [] : [...new Set(raw)];
+  const note = clean(r.note, REVIEW_LIMITS.note);
+  if (note.length > REVIEW_LIMITS.note) return { ok: false, reason: `Keep the note under ${REVIEW_LIMITS.note} characters.` };
+  const contact = contactIn(note);
+  if (contact) return { ok: false, reason: `Leave contact details out of reviews ("${contact}").` };
+  return { ok: true, value: { outcome, tags, note } };
+}

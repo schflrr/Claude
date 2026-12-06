@@ -27,13 +27,14 @@
     <a class="logo" href="#feed"><span class="logo-dot" aria-hidden="true"></span>spot me</a>
     <div class="row" style="--row-gap: 8px">
       <nav class="tabs" aria-label="Views">
-        <a href="#feed" data-view="feed" aria-current="page">Home</a>
-        <a href="#board" data-view="board" data-also="mine">Sessions</a>
-        <a href="#people" data-view="people">People <span class="tab-count" id="reqCount" hidden></span></a>
+        <a href="#feed" data-view="feed" aria-current="page">Feed</a>
+        <a href="#partners" data-view="partners">Partners <span class="tab-count" id="reqCount" hidden></span></a>
+        <a href="#sessions" data-view="sessions">Sessions</a>
         <a href="#you" data-view="you">You</a>
         <a href="#mod" data-view="mod" data-mod-tab hidden>Moderate</a>
       </nav>
       <button type="button" class="btn btn-secondary btn-sm acct-btn" id="acctBtn">Sign in</button>
+      <button type="button" class="btn btn-brand btn-sm head-log" data-log><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log workout</button>
     </div>
   </div>
 </header>
@@ -44,10 +45,18 @@
 
   <!-- ═══ FEED ═══ -->
   <section id="view-feed" data-view-panel="feed">
-    <div class="home-top gutter container">
-      <h1 class="h2">Who's training</h1>
-      <button type="button" class="btn btn-brand btn-sm" data-log>+ Log workout</button>
-    </div>
+    <div class="page-head ph-compact"><div class="gutter container ph-inner"><span class="ph-plate" aria-hidden="true"></span><h1 class="h1-page">Training feed</h1></div></div>
+    <section class="gutter container" id="reviewWall" hidden aria-labelledby="wallHead">
+      <div class="card wall">
+        <div class="wall-copy">
+          <h2 class="h2" id="wallHead">Lift with people who show up</h2>
+          <p class="small muted">Find a partner at your level, train together, then review each other. Only people who actually shared a session can leave a review.</p>
+          <div class="row"><button type="button" class="btn btn-brand" data-open-signin>Get started</button><a class="btn btn-secondary" href="#partners">Browse partners</a></div>
+          <p class="small muted" id="wallNote" hidden>Sample reviews</p>
+        </div>
+        <div class="wall-cols" id="wallCols" aria-label="Recent partner reviews" hidden></div>
+      </div>
+    </section>
     <div class="gutter container" id="installBanner" hidden>
       <div class="card install-card">
         <img src="icons/icon-192.png" alt="" width="44" height="44">
@@ -62,12 +71,16 @@
       </div>
     </div>
     <div class="gutter container">
-      <section class="card online-card" aria-labelledby="onlineHead">
-        <div class="online-head">
-          <h2 class="h3" id="onlineHead"><span class="live-dot" aria-hidden="true"></span>Online now <span class="muted small" id="onlineCount"></span></h2>
-          <div class="seg seg-sm" id="myStatus" role="group" aria-label="Your status"></div>
+      <section class="card tonight-card" aria-labelledby="tonightHead">
+        <div class="tn-top">
+          <div class="tn-text"><h2 class="h3" id="tonightHead">Lifters open to train</h2><p class="small muted" id="tonightSub"></p></div>
+          <a class="btn btn-secondary btn-sm tn-go" href="#partners">Find a partner <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
         </div>
-        <ul class="online-list" id="onlineList"></ul>
+        <div class="tn-online">
+          <span class="tn-label small"><span class="live-dot" aria-hidden="true"></span><b id="onlineHead">Online</b> <span class="muted" id="onlineCount"></span></span>
+          <ul class="online-list" id="onlineList"></ul>
+        </div>
+        <div class="tn-status"><span class="small muted">Show me as</span><div class="seg seg-sm" id="myStatus" role="group" aria-label="Your status"></div></div>
         <p class="small muted" id="onlineNote" hidden>Sample members show here until live accounts are switched on.</p>
       </section>
     </div>
@@ -107,44 +120,52 @@
     </div>
   </section>
 
-  <!-- ═══ BOARD ═══ -->
-  <section id="view-board" data-view-panel="board" hidden>
-    <div class="hero gutter container">
-      <nav class="seg sub-seg" aria-label="Sessions"><a href="#board" aria-current="page">Open sessions</a><a href="#mine">My sessions</a></nav>
-      <h1 class="h2">Lift with someone at your level</h1>
-      <div class="row">
-        <button type="button" class="btn btn-brand" id="postBtn">+ Post a session</button>
-        <button type="button" class="btn btn-secondary" id="levelBtn">Add my stats</button>
-      </div>
-    </div>
-
-    <div class="controls">
-      <div class="gutter container toolbar">
-        <label class="search">
-          <span class="sr-only">Search gym, focus or name</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input class="field" id="search" type="search" placeholder="Search gym, focus or name" autocomplete="off" maxlength="60">
-        </label>
-        <div class="chip-scroll"><div class="chip-row" id="chips" role="toolbar" aria-label="Filter sessions"></div></div>
-      </div>
-    </div>
-
+  <!-- ═══ PARTNERS (open sessions, then your people) ═══ -->
+  <section id="view-board" data-view-panel="partners" hidden>
+    <div class="page-head"><div class="gutter container ph-inner"><span class="ph-plate" aria-hidden="true"></span><h1 class="h1-page">Find a partner</h1><div class="ph-pickers">
+        <label class="picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="sr-only">Gym</span><select id="gymPick"><option value="">Any gym</option></select></label>
+        <label class="picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="sr-only">When</span><select id="whenPick"><option value="any">Any time</option><option value="today">Today</option><option value="tonight">Tonight · after 5 PM</option><option value="tomorrow">Tomorrow</option><option value="week">Next 7 days</option></select></label>
+      </div></div></div>
     <div class="board gutter container">
+      <details class="card filters" id="filters">
+        <summary><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><b>Filters</b><span class="small muted" id="filterSummary">All levels · Anyone</span></summary>
+        <div class="filters-body">
+          <label class="search">
+            <span class="sr-only">Search gym, focus or name</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input class="field" id="search" type="search" placeholder="Search gym, focus or name" autocomplete="off" maxlength="60">
+          </label>
+          <div class="chip-row chip-wrap" id="chips" role="toolbar" aria-label="Filter sessions"></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="levelBtn">Add my stats</button>
+        </div>
+      </details>
       <div class="board-head">
-        <h2 class="h3" id="boardCount" aria-live="polite">Sessions</h2>
-        <span class="small muted">Soonest first</span>
+        <h2 class="h3 open-head"><span class="live-dot" aria-hidden="true"></span>Open to train <span class="small muted" id="boardCount" aria-live="polite"></span></h2>
+        <button type="button" class="link-btn" id="postBtn">Post a session</button>
       </div>
-      <p class="safety-line" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Use a spotter on heavy lifts and agree on a meeting spot inside the gym first.</span></p>
-      <ul class="cards" id="cards"></ul>
+      <ul class="cards p-cards" id="cards"></ul>
+      <p class="safety-line" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Meet inside the gym, use a spotter on heavy lifts, and only share contact details with people you've trained with.</span></p>
+      <section class="your-people" id="yourPeople" aria-labelledby="yourPeopleHead">
+        <h2 class="h2" id="yourPeopleHead">Your partners</h2>
+      <div id="peopleSignedOut" hidden><div class="empty"><h3>Sign in to connect</h3><p class="muted small">Tap any host or partner on the board to see their level and send a request.</p><button type="button" class="btn btn-primary" data-open-signin>Sign in</button></div></div>
+      <div id="peopleSignedIn" class="stack" style="--stack-gap:28px" hidden>
+        <div class="stack" style="--stack-gap:12px" id="inboxWrap" hidden><h2 class="h3">Messages</h2><ul class="cards" id="inboxList"></ul></div>
+        <div class="stack" style="--stack-gap:12px" id="peopleIncomingWrap"><h2 class="h3">Requests</h2><ul class="cards" id="peopleIncoming"></ul></div>
+        <div class="stack" style="--stack-gap:12px"><h2 class="h3">Connected</h2><ul class="cards" id="peopleConnected"></ul></div>
+        <div class="stack" style="--stack-gap:12px" id="peopleOutgoingWrap"><h2 class="h3">Sent</h2><ul class="cards" id="peopleOutgoing"></ul></div>
+      </div>
+      </section>
     </div>
   </section>
 
   <!-- ═══ MY SESSIONS ═══ -->
-  <section id="view-mine" data-view-panel="mine" hidden>
-    <div class="hero gutter container">
-      <nav class="seg sub-seg" aria-label="Sessions"><a href="#board">Open sessions</a><a href="#mine" aria-current="page">My sessions</a></nav>
-      <h1 class="h2">Hosting and joined</h1>
+  <section id="view-mine" data-view-panel="sessions" hidden>
+    <div class="page-head"><div class="gutter container ph-inner"><span class="ph-plate" aria-hidden="true"></span><h1 class="h1-page">Sessions</h1></div></div>
+    <div class="gutter container rv-wrap" id="reviewWrap" hidden>
+      <div class="rv-head"><h2 class="h3">Review your partners</h2><span class="small muted">Only people you trained with · 14 days</span></div>
+      <ul class="cards" id="reviewList"></ul>
     </div>
+    <div class="gutter container sess-top"><h2 class="h3">Hosting and joined</h2><button type="button" class="btn btn-secondary btn-sm" data-post-new>+ Post a session</button></div>
     <div class="board gutter container">
       <div class="mine-list" id="mineSignedOut" hidden>
         <div class="empty"><h3>Sign in to see your sessions</h3><p class="muted small">Your sessions and the people joining you show here.</p><button type="button" class="btn btn-primary" data-open-signin>Sign in</button></div>
@@ -167,26 +188,11 @@
     </div>
   </section>
 
-  <!-- ═══ PEOPLE (connections) ═══ -->
-  <section id="view-people" data-view-panel="people" hidden>
-    <div class="hero gutter container">
-      <h1 class="h2">People</h1>
-      <p class="small muted">Messages, requests and the people you lift with.</p>
-    </div>
-    <div class="board gutter container">
-      <div id="peopleSignedOut" hidden><div class="empty"><h3>Sign in to connect</h3><p class="muted small">Tap any host or partner on the board to see their level and send a request.</p><button type="button" class="btn btn-primary" data-open-signin>Sign in</button></div></div>
-      <div id="peopleSignedIn" class="stack" style="--stack-gap:28px" hidden>
-        <div class="stack" style="--stack-gap:12px" id="inboxWrap" hidden><h2 class="h3">Messages</h2><ul class="cards" id="inboxList"></ul></div>
-        <div class="stack" style="--stack-gap:12px" id="peopleIncomingWrap"><h2 class="h3">Requests</h2><ul class="cards" id="peopleIncoming"></ul></div>
-        <div class="stack" style="--stack-gap:12px"><h2 class="h3">Connected</h2><ul class="cards" id="peopleConnected"></ul></div>
-        <div class="stack" style="--stack-gap:12px" id="peopleOutgoingWrap"><h2 class="h3">Sent</h2><ul class="cards" id="peopleOutgoing"></ul></div>
-      </div>
-    </div>
-  </section>
   <!-- ═══ PROGRESS ═══ -->
   <section id="view-you" data-view-panel="you" hidden>
+    <div class="page-head"><div class="gutter container ph-inner"><span class="ph-plate" aria-hidden="true"></span><h1 class="h1-page">You</h1></div></div>
     <div class="hero hero-tight gutter container">
-      <h1 class="h2" id="youName">Your progress</h1>
+      <h2 class="h2" id="youName">Your progress</h2>
       <div class="row" id="youBadges"></div>
       <div class="row"><button type="button" class="btn btn-brand" data-log>+ Log a workout</button><button type="button" class="btn btn-secondary" data-open-profile-btn>Profile, stats &amp; settings</button></div>
     </div>
@@ -378,6 +384,33 @@
   </form>
 </dialog>
 
+<!-- ═══ REVIEW A PARTNER (four steps) ═══ -->
+<dialog class="sheet" id="reviewSheet" aria-labelledby="rvTitle">
+  <form class="sheet-inner rv-sheet" id="rvForm" novalidate>
+    <div class="sheet-head"><h2 class="h2" id="rvTitle">Review your partner</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <ol class="steps" id="rvSteps"></ol>
+    <div class="rv-who" id="rvWho"></div>
+    <div class="rv-panels">
+      <section data-step="0"><h3 class="h3">How'd it go?</h3><div class="rv-outs" id="rvOutcome" role="group" aria-label="How it went"></div></section>
+      <section data-step="1" hidden><h3 class="h3">Any shout-outs?</h3><p class="small muted">Pick any that fit. They add up on their profile.</p><div class="chip-row chip-wrap" id="rvTags" role="group" aria-label="Shout-outs"></div></section>
+      <section data-step="2" hidden><h3 class="h3">Add a note <span class="muted" style="font-weight:400">(optional)</span></h3>
+        <textarea class="field" id="rvNote" maxlength="200" rows="3" placeholder="What made it a good session?"></textarea>
+        <span class="hint"><span id="rvCount">0/200</span> · Shown on their profile. No contact details.</span></section>
+      <section data-step="3" hidden class="rv-done">
+        <span class="done-mark" aria-hidden="true"><span class="ping"></span><svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <h3 class="h3">Review sent</h3><p class="small muted" id="rvDoneText"></p>
+        <div class="row"><button type="button" class="btn btn-secondary" id="rvProfile">See their profile</button><button type="button" class="btn btn-primary" id="rvClose">Done</button></div>
+      </section>
+    </div>
+    <p class="form-error" id="rvError" role="alert"></p>
+    <div class="sheet-foot rv-foot" id="rvFoot">
+      <button type="button" class="btn btn-ghost" id="rvBack">← Back</button>
+      <button type="button" class="link-btn small" id="rvSkip" hidden>Skip</button>
+      <button type="submit" class="btn btn-primary" id="rvNext">Continue</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- ═══ MEMBER ═══ -->
 <dialog class="sheet" id="memberSheet" aria-labelledby="memberName">
   <div class="sheet-inner">
@@ -491,12 +524,11 @@
 </dialog>
 
 <!-- phone navigation: a bottom tab bar, like most fitness apps -->
-<nav class="bottom-nav" aria-label="Views">
-  <a href="#feed" data-view="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
-  <a href="#board" data-view="board" data-also="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Sessions</a>
-  <button type="button" class="bottom-post" data-bottom-post aria-label="Log a workout or post a session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-  <a href="#people" data-view="people"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/></svg>People<span class="tab-count" data-req-count hidden></span></a>
-  <a href="#you" data-view="you" data-bottom-me><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span data-me-label>You</span></a>
+<nav class="bottom-nav bn-expand" aria-label="Views">
+  <a href="#feed" data-view="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="bn-label">Feed</span></a>
+  <a href="#partners" data-view="partners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/></svg><span class="bn-label">Partners</span><span class="tab-count" data-req-count hidden></span></a>
+  <a href="#sessions" data-view="sessions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="bn-label">Sessions</span></a>
+  <a href="#you" data-view="you" data-bottom-me><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 4-6.5 8-6.5s7.2 2.3 8 6.5"/></svg><span class="bn-label" data-me-label>You</span></a>
 </nav>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

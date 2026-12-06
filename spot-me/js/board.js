@@ -7,6 +7,7 @@ import { SEXES, STANDARDS, assess, parseMile, fmtMile, toKg, fromKg, round1, bod
 import { api, LIVE, arrive, signIn, signOut, signedIn, viewerTz } from "./api.js";
 import { initTrain } from "./train.js";
 import { initOnline } from "./online.js";
+import { initReviews } from "./reviews.js";
 
 {
   const $ = (s, el = document) => el.querySelector(s);
@@ -100,9 +101,71 @@ import { initOnline } from "./online.js";
   }
   $("#chips").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (c) setFilter(c.dataset.f); });
   $("#search").addEventListener("input", (e) => { state.query = e.target.value; drawCards(); });
+  state.gym = ""; state.when = "any";
+  $("#gymPick").addEventListener("change", (e) => { state.gym = e.target.value; drawCards(); });
+  $("#whenPick").addEventListener("change", (e) => { state.when = e.target.value; drawCards(); });
+  function drawGyms() {
+    const gyms = [...new Set(upcoming(state.sessions).map((s) => s.gym))].sort((a, b) => a.localeCompare(b));
+    if (state.gym && !gyms.includes(state.gym)) gyms.unshift(state.gym);
+    $("#gymPick").innerHTML = `<option value="">Any gym</option>` + gyms.map((g) => `<option${g === state.gym ? " selected" : ""}>${esc(g)}</option>`).join("");
+  }
+  function whenOk(s) {
+    if (state.when === "any") return true;
+    const now = new Date(), today = ymdIn(now, s.tz), tomorrow = ymdIn(new Date(now.getTime() + 864e5), s.tz);
+    if (state.when === "today") return s.date === today;
+    if (state.when === "tonight") return s.date === today && s.start_min >= 17 * 60;
+    if (state.when === "tomorrow") return s.date === tomorrow;
+    return s.date <= ymdIn(new Date(now.getTime() + 7 * 864e5), s.tz);
+  }
+  function filterSummary() {
+    const f = state.filter;
+    const lv = f === "all" ? "All levels" : f === "near" ? "Near my level" : (LEVELS.find((l) => l.id === f) || {}).name;
+    const who = (OPEN_TO.find((o) => o.id === f && o.sex) || {}).name;
+    const q = state.query.trim();
+    $("#filterSummary").textContent = [who ? "All levels" : lv, who || "Anyone", q ? `“${q.slice(0, 18)}”` : ""].filter(Boolean).join(" · ");
+  }
+  /* the feed's one-line summary: who's open tonight (or soonest), and where */
+  function drawTonight() {
+    const el = $("#tonightHead"); if (!el) return;
+    const meId = state.me && state.me.id;
+    const open = upcoming(state.sessions).filter((s) => !s.mine && s.partners.length < s.partners_wanted && (!meId || s.host.id !== meId));
+    const now = new Date();
+    const today = open.filter((s) => s.date === ymdIn(now, s.tz));
+    const pool = today.length ? today : open;
+    const hosts = new Set(pool.map((s) => s.host.id)).size;
+    if (!pool.length) { el.textContent = "No one's posted yet"; $("#tonightSub").textContent = "Post when you're lifting and people at your level can join."; return; }
+    const byGym = {}; pool.forEach((s) => { byGym[s.gym] = (byGym[s.gym] || 0) + 1; });
+    const gym = Object.entries(byGym).sort((a, b) => b[1] - a[1])[0][0];
+    const mins = pool.map((s) => s.start_min), lo = Math.min(...mins), hi = Math.max(...mins);
+    const short = (m) => `${(Math.floor(m / 60) % 12) || 12}${m % 60 ? ":" + String(m % 60).padStart(2, "0") : ""}`, half = (m) => (m >= 720 ? "PM" : "AM");
+    const span = lo === hi ? `${short(lo)} ${half(lo)}` : half(lo) === half(hi) ? `${short(lo)}–${short(hi)} ${half(hi)}` : `${short(lo)} ${half(lo)}–${short(hi)} ${half(hi)}`;
+    el.textContent = `${hosts} lifter${hosts === 1 ? "" : "s"} open ${today.length ? "today" : "this week"}`;
+    const more = Object.keys(byGym).length - 1;
+    $("#tonightSub").textContent = [gym + (more > 0 ? ` +${more} more` : ""), today.length ? span : ""].filter(Boolean).join(" · ");
+  }
 
   /* ════════════ cards ════════════ */
   const pin = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
+  /* the Partners list: one compact row per open session, led by the host */
+  function personCard(s) {
+    if (s.mine || s.joined) return card(s);
+    const l = levelById(s.level);
+    const n = s.partners.length, full = n >= s.partners_wanted;
+    const group = OPEN_TO.find((o) => o.id === s.open_to);
+    const shut = !full && state.me && !canJoinOpenTo(s.open_to, state.me.sex);
+    const left = s.partners_wanted - n;
+    return `<li class="card p-card" data-id="${esc(s.id)}">
+      <button type="button" class="avatar p-av" data-member="${esc(s.host.id)}" aria-label="${esc(s.host.name)}: see profile">${esc(initials(s.host.name))}<span class="dot ${l.id}" aria-hidden="true"></span></button>
+      <div class="p-body">
+        <p class="p-name"><button type="button" class="who" data-member="${esc(s.host.id)}">${esc(s.host.name)}</button><span class="p-lv lv-${l.id}"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${l.name}</span></p>
+        <p class="p-what">${esc(s.focus)} · ${esc(s.gym)}</p>
+        <p class="p-when"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><time datetime="${esc(s.starts_at)}">${esc(whenLabel(s.date, s.start_min))}</time> · ${full ? "full" : `${left} spot${left === 1 ? "" : "s"} left`}</p>
+        ${s.note ? `<p class="p-note clamp1">${esc(s.note)}</p>` : ""}
+        <p class="p-tags">${s.focus === TEST_DAY ? `<span class="pill pill-brand">Test Day</span>` : ""}${s.open_to && s.open_to !== "everyone" ? `<span class="pill pill-brand">${esc(group.name)}</span>` : ""}${s.sample ? `<span class="pill">Sample</span>` : ""}<button type="button" class="icon-btn p-report" data-act="report" aria-label="Report this session or host">Report</button></p>
+      </div>
+      <button type="button" class="btn btn-sm p-join" data-act="join" ${full || shut ? "disabled aria-disabled=\"true\"" : ""}>${full ? "Full" : shut ? esc(group.name) : "Spot me"}</button>
+    </li>`;
+  }
   function card(s) {
     const l = levelById(s.level);
     const n = s.partners.length, full = n >= s.partners_wanted;
@@ -147,18 +210,20 @@ import { initOnline } from "./online.js";
   }
   function drawCards() {
     const list = upcoming(state.sessions);
-    const shown = list.filter((s) => matches(s, state.filter, state.query, state.me && state.me.level));
+    drawGyms(); filterSummary(); drawTonight();
+    const shown = list.filter((s) => matches(s, state.filter, state.query, state.me && state.me.level) && (!state.gym || s.gym === state.gym) && whenOk(s));
     const el = $("#cards");
     if (state.loading) { el.innerHTML = `<li class="empty"><p class="muted">Loading sessions…</p></li>`; return; }
-    $("#boardCount").textContent = `${shown.length} session${shown.length === 1 ? "" : "s"}`;
+    const hosts = new Set(shown.map((s) => s.host.id)).size;
+    $("#boardCount").textContent = `${hosts} lifter${hosts === 1 ? "" : "s"}`;
     if (!shown.length) {
-      const filtered = state.filter !== "all" || state.query.trim();
+      const filtered = state.filter !== "all" || state.query.trim() || state.gym || state.when !== "any";
       el.innerHTML = `<li class="empty"><h3>${filtered ? "Nothing matches yet" : "No sessions posted yet"}</h3>
-        <p class="muted small">${filtered ? "Try another level or clear the search. Or post the session you're looking for." : "Post when and where you're lifting and people at your level can join."}</p>
+        <p class="muted small">${filtered ? "Try another gym, time or level. Or post the session you're looking for and people will find you." : "Post when and where you're lifting and people at your level can join."}</p>
         <button type="button" class="btn btn-brand" data-act="post">+ Post a session</button></li>`;
       return;
     }
-    el.innerHTML = shown.map(card).join("");
+    el.innerHTML = shown.map(personCard).join("");
   }
   function drawMine() {
     const ins = signedIn();
@@ -166,7 +231,7 @@ import { initOnline } from "./online.js";
     if (!ins) return;
     const mine = upcoming(state.sessions).filter((s) => s.mine || s.joined);
     $("#mineCards").innerHTML = mine.length ? mine.map(card).join("") :
-      `<li class="empty"><h3>Nothing booked yet</h3><p class="muted small">Join a session from the board, or post your own.</p><a class="btn btn-primary" href="#board">Go to the board</a></li>`;
+      `<li class="empty"><h3>Nothing booked yet</h3><p class="muted small">Join a session from the board, or post your own.</p><a class="btn btn-primary" href="#partners">Find a partner</a></li>`;
     $("#feedBox").hidden = !LIVE;
     train.drawTestDays();
   }
@@ -402,7 +467,7 @@ import { initOnline } from "./online.js";
   }
   $("#levelBtn").addEventListener("click", openProfile);
   $("#acctBtn").addEventListener("click", () => (signedIn() ? openProfile() : openSignin()));
-  $("[data-bottom-post]").addEventListener("click", () => train.openCreate());
+  document.querySelectorAll("[data-post-new]").forEach((b) => b.addEventListener("click", () => openPost()));
   document.addEventListener("click", (e) => { if (e.target.closest("[data-open-profile-btn]")) openProfile(); });
   $("#profileForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -465,7 +530,8 @@ import { initOnline } from "./online.js";
           ${m.connection === "connected" ? `<span class="pill pill-ok">Connected</span>` : ""}${m.sample ? `<span class="pill">Sample</span>` : ""}</div>
         ${open ? statList(m) + (m.contact ? `<div class="field-group"><span class="label small-label">Contact</span><p>${esc(m.contact)}</p></div>` : (m.connection === "connected" ? `<p class="small muted">They haven't shared a contact line.</p>` : ""))
           : `<p class="small muted">Stats and contact details are shared only between connections.</p>`}
-        ${signedIn() ? connectButtons(m) : `<button type="button" class="btn btn-primary" data-open-signin>Sign in to connect</button>`}`;
+        ${signedIn() ? connectButtons(m) : `<button type="button" class="btn btn-primary" data-open-signin>Sign in to connect</button>`}
+        ${reviews.memberReviews(m)}`;
       train.memberExtra(id, m);
     } catch (err) { $("#memberBody").innerHTML = `<p class="form-error">${esc(err.reason || err.message)}</p>`; }
   }
@@ -503,7 +569,7 @@ import { initOnline } from "./online.js";
     $("#peopleOutgoingWrap").hidden = !c.outgoing.length;
     $("#peopleOutgoing").innerHTML = c.outgoing.map((m) => person(m, `<p class="small muted">Waiting for a yes.</p>`)).join("");
   }
-  $("#view-people").addEventListener("click", (e) => { const w = e.target.closest("[data-member]"); if (w) openMember(w.dataset.member); });
+  $("#yourPeople").addEventListener("click", (e) => { const w = e.target.closest("[data-member]"); if (w) openMember(w.dataset.member); });
   document.addEventListener("spotme:connections", () => { drawPeople(); if ($("#memberSheet").open && memberId) openMember(memberId); });
 
   /* ════════════ report ════════════ */
@@ -569,14 +635,17 @@ import { initOnline } from "./online.js";
   });
 
   /* ════════════ views (#board / #mine) ════════════ */
-  const VIEWS = ["feed", "board", "mine", "people", "you", "mod"];
+  const VIEWS = ["feed", "partners", "sessions", "you", "mod"];
+  const ALIAS = { board: "partners", people: "partners", mine: "sessions", progress: "you", home: "feed" };   // older links keep working
   function route() {
-    const h = location.hash.slice(1);
+    let h = location.hash.slice(1);
+    if (ALIAS[h]) { const to = ALIAS[h]; history.replaceState(null, "", "#" + to); if (h === "people") setTimeout(() => $("#yourPeople")?.scrollIntoView({ block: "start" }), 60); h = to; }
     const v = VIEWS.includes(h) ? h : "feed";
     document.querySelectorAll("[data-view-panel]").forEach((p) => { p.hidden = p.dataset.viewPanel !== v; });
     document.querySelectorAll(".tabs [data-view], .bottom-nav [data-view]").forEach((a) => { if (a.dataset.view === v || a.dataset.also === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-    if (v === "mine") drawMine();
-    if (v === "people") drawPeople();
+    if (v === "sessions") { drawMine(); reviews.drawToReview(); }
+    if (v === "feed") reviews.drawWall();
+    if (v === "partners") { drawPeople(); train.drawInbox(); }
     train.show(v);
     if (prevView && prevView !== v) window.scrollTo(0, 0);
     prevView = v;
@@ -589,6 +658,8 @@ import { initOnline } from "./online.js";
     $, esc, initials, toast, openSheet, closeSheet, confirmBox, openSignin, openProfile, openMember, openReportFor, openPost: (s, o) => openPost(s || undefined, o),
     getMe: () => state.me, setMe: (m) => { state.me = m; }, refreshCounts: () => drawPeople(),
   });
+  /* ════════════ partner reviews (js/reviews.js) ════════════ */
+  const reviews = initReviews({ $, esc, initials, toast, openSheet, closeSheet, openMember: (id) => openMember(id) });
   /* ════════════ who's online (js/online.js) ════════════ */
   const online = initOnline({ $, esc, initials, toast, openMember, getMe: () => state.me });
 
@@ -599,7 +670,7 @@ import { initOnline } from "./online.js";
     $("[data-me-label]").textContent = "You";
     document.querySelectorAll("[data-mod-tab]").forEach((t) => { t.hidden = !(state.me && state.me.role === "moderator"); });
     $("#levelBtn").textContent = state.me && state.me.level ? `My stats · ${levelById(state.me.level).name}` : "Add my stats";
-    drawBarbell(); drawChips(); drawCards(); drawMine(); drawPeople(); online.refresh();
+    drawBarbell(); drawChips(); drawCards(); drawMine(); drawPeople(); online.refresh(); reviews.drawWall(); if (location.hash === "#sessions") reviews.drawToReview();
   }
   async function load() {
     try {

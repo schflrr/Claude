@@ -18,6 +18,10 @@
 // POST { action: "respond", id, accept }                → { member }                 member: answer a request sent to you
 // POST { action: "disconnect", id }                     → { ok }                     member: remove a connection or cancel a request
 // POST { action: "connections" }                        → { incoming, outgoing, connected }
+// POST { action: "to_review" }                          → { items: [{ session, people }] }   member: partners from sessions in the last 14 days not yet reviewed
+// POST { action: "review", session_id, subject_id, outcome, tags?, note? } → { ok }        member: only people who shared that session, once each
+// POST { action: "review_hide", id }                    → { ok }                     member: hide a review written about you
+// POST { action: "reviews_wall" }                       → { reviews }                anyone: recent public reviews (never no-shows)
 //
 // The training side (workouts, feed, messages, moderation, settings) is the `spotme-train` function.
 //
@@ -29,7 +33,7 @@
 
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { checkName, checkSession, contactIn, levelById, shortName, whenLabel, LIMITS } from "../_shared/levels.js";
+import { checkName, checkReview, checkSession, contactIn, levelById, reviewOpen, shortName, whenLabel, LIMITS, REVIEW_LIMITS } from "../_shared/levels.js";
 import { checkStats } from "../_shared/standards.js";
 import { tooMany } from "../_shared/guard.ts";
 import { page, para, sendEmail, site } from "../_shared/mail.ts";
@@ -106,8 +110,26 @@ Deno.serve(async (req) => {
       id: m.id, name: shortName(m.display_name), level: m.level ?? null, connection,
       note: connection === "incoming" ? link?.note ?? "" : "",
       ...(open ? { sex: m.sex ?? null, stats: m.stats ?? {}, contact: m.contact ?? "" } : {}),
+      reviews: await reviewSummary(id, self),
     };
   }
+  // ── partner reviews: public ones only (no-shows and hidden reviews never leave the database) ──
+  async function reviewSummary(id: string, self: boolean) {
+    const { data } = await db.from("lift_reviews").select("id, reviewer_id, outcome, tags, note, created_at")
+      .eq("subject_id", id).neq("outcome", "no_show").is("hidden_at", null).order("created_at", { ascending: false }).limit(200);
+    const rows = data ?? [];
+    const tags: Record<string, number> = {};
+    rows.forEach((r: any) => (r.tags ?? []).forEach((t: string) => { tags[t] = (tags[t] ?? 0) + 1; }));
+    const recent = rows.filter((r: any) => r.note).slice(0, 5);
+    const { data: by } = recent.length ? await db.from("lifters").select("id, display_name").in("id", recent.map((r: any) => r.reviewer_id)) : { data: [] };
+    const name = new Map((by ?? []).map((l: any) => [l.id, shortName(l.display_name)]));
+    return {
+      count: rows.length, great: rows.filter((r: any) => r.outcome === "great").length, tags,
+      recent: recent.map((r: any) => ({ ...(self ? { id: r.id } : {}), from: name.get(r.reviewer_id) ?? "Member", outcome: r.outcome, tags: r.tags ?? [], note: r.note, at: r.created_at })),
+    };
+  }
+  // the people in a session: host plus everyone who joined
+  async function peopleIn(s: any) { return [s.host_id, ...(await partnerIds(s.id))]; }
 
   // ── reading sessions the way other members see them ──
   async function decorate(rows: any[]) {
@@ -362,6 +384,69 @@ Deno.serve(async (req) => {
       const { data: theirs } = await db.from("lift_connections").select("status").eq("requester_id", body.id).eq("addressee_id", me.id).maybeSingle();
       if (theirs?.status === "accepted") await db.from("lift_connections").delete().eq("requester_id", body.id).eq("addressee_id", me.id);
       return json({ ok: true });
+    }
+
+    case "to_review": {
+      const no = needMe(); if (no) return no;
+      const since = new Date(Date.now() - REVIEW_LIMITS.windowDays * 864e5).toISOString(), now = new Date().toISOString();
+      const { data: joined } = await db.from("lift_partners").select("session_id").eq("lifter_id", me.id);
+      const ids = (joined ?? []).map((j: any) => j.session_id);
+      const { data: hosted } = await db.from("lift_sessions").select("id").eq("host_id", me.id).gte("starts_at", since).lte("starts_at", now);
+      const all = [...new Set([...ids, ...(hosted ?? []).map((h: any) => h.id)])];
+      if (!all.length) return json({ items: [] });
+      const { data: rows } = await db.from("lift_sessions").select("*").in("id", all).neq("status", "cancelled").gte("starts_at", since).lte("starts_at", now).order("starts_at", { ascending: false });
+      const { data: done } = await db.from("lift_reviews").select("session_id, subject_id").eq("reviewer_id", me.id).in("session_id", all);
+      const had = new Set((done ?? []).map((d: any) => `${d.session_id}:${d.subject_id}`));
+      const views = await decorate(rows ?? []);
+      const items = views.map((v: any) => ({
+        session: { id: v.id, focus: v.focus, gym: v.gym, date: v.date, start_min: v.start_min, tz: v.tz, starts_at: v.starts_at },
+        people: [v.host, ...v.partners].filter((p: any) => p.id !== me.id && !had.has(`${v.id}:${p.id}`)),
+      })).filter((i: any) => i.people.length);
+      return json({ items });
+    }
+
+    case "review": {
+      const no = needGood() ?? await slow("review", 30, 24 * 60); if (no) return no;
+      if (!UUID.test(String(body.session_id)) || !UUID.test(String(body.subject_id))) return say("Pick a session and a partner.");
+      if (body.subject_id === me.id) return say("You can't review yourself.");
+      const c = checkReview(body); if (!c.ok) return say(c.reason);
+      const s = await one(body.session_id);
+      if (!s || s.status === "cancelled") return say("That session isn't there anymore.", 404);
+      if (!reviewOpen(s.starts_at)) return say(Date.parse(s.starts_at) > Date.now() ? "You can review once the session has started." : `Reviews close ${REVIEW_LIMITS.windowDays} days after a session.`, 409);
+      const people = await peopleIn(s);
+      if (!people.includes(me.id) || !people.includes(body.subject_id)) return say("You can only review people you were in a session with.", 403);
+      const { error } = await db.from("lift_reviews").insert({ session_id: s.id, reviewer_id: me.id, subject_id: body.subject_id, ...c.value });
+      if (error?.code === "23505") return say("You've already reviewed them for this session.", 409);
+      if (error) { console.error("review", error); return say("Couldn't save the review just now. Try again.", 500); }
+      if (c.value.outcome === "no_show") {
+        const mod = Deno.env.get("MODERATOR_EMAIL");
+        if (mod) await sendEmail(mod, "No-show reported", page("A partner didn't show", para(`Member ${body.subject_id} was marked as a no-show by ${me.id}.`) + para(facts(s)) + (c.value.note ? para(`Note: ${c.value.note}`) : "")));
+      }
+      return json({ ok: true });
+    }
+
+    case "review_hide": {
+      const no = needMe(); if (no) return no;
+      if (!UUID.test(String(body.id))) return say("That review isn't there.", 404);
+      const { data: r } = await db.from("lift_reviews").select("id, subject_id").eq("id", body.id).maybeSingle();
+      if (!r || r.subject_id !== me.id) return say("You can only hide reviews about you.", 403);
+      await db.from("lift_reviews").update({ hidden_at: new Date().toISOString() }).eq("id", r.id);
+      return json({ ok: true });
+    }
+
+    case "reviews_wall": {
+      const no = await slow("wall", 60, 10); if (no) return no;
+      const { data } = await db.from("lift_reviews").select("reviewer_id, subject_id, outcome, tags, note, created_at")
+        .neq("outcome", "no_show").is("hidden_at", null).neq("note", "").order("created_at", { ascending: false }).limit(60);
+      const rows = data ?? [];
+      const ids = [...new Set(rows.flatMap((r: any) => [r.reviewer_id, r.subject_id]))];
+      const { data: ls } = ids.length ? await db.from("lifters").select("id, display_name, level, banned_at").in("id", ids) : { data: [] };
+      const who = new Map((ls ?? []).map((l: any) => [l.id, l]));
+      const ok = (id: string) => { const l: any = who.get(id); return l && !l.banned_at; };
+      return json({ reviews: rows.filter((r: any) => ok(r.reviewer_id) && ok(r.subject_id)).slice(0, 24).map((r: any) => {
+        const a: any = who.get(r.reviewer_id), b: any = who.get(r.subject_id);
+        return { from: { name: shortName(a.display_name), level: a.level ?? null }, about: { id: b.id, name: shortName(b.display_name), level: b.level ?? null }, outcome: r.outcome, tags: r.tags ?? [], note: r.note, at: r.created_at };
+      }) });
     }
 
     case "connections": {

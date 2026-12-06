@@ -123,7 +123,7 @@ export function initTrain(ctx) {
     if (!n) return;
     box.innerHTML = `<div class="confirm-head">${ICON.check}<div><h2 class="h3">${n} thing${n === 1 ? "" : "s"} to confirm</h2><p class="small muted">Confirming tells the leaderboards you saw it. Only confirm what you were there for.</p></div></div>
       <ul class="confirm-list">${r.workouts.map((w) => `<li data-wid="${esc(w.id)}"><span><b>${esc(w.author.name)}</b> tagged you on <button type="button" class="link-btn" data-wact="open">${esc(w.title)}</button> <span class="muted">· ${esc(dayLabel(w.done_on))}</span></span><button type="button" class="btn btn-primary btn-sm" data-wact="confirm">Confirm</button></li>`).join("")}
-      ${r.results ? `<li><span><b>${r.results}</b> Test Day result${r.results === 1 ? "" : "s"} waiting for a witness</span><a class="btn btn-secondary btn-sm" href="#mine">Review</a></li>` : ""}</ul>`;
+      ${r.results ? `<li><span><b>${r.results}</b> Test Day result${r.results === 1 ? "" : "s"} waiting for a witness</span><a class="btn btn-secondary btn-sm" href="#sessions">Review</a></li>` : ""}</ul>`;
   }
   $("#confirmBox").addEventListener("click", onWorkoutClick);
   async function drawFeed() {
@@ -133,7 +133,7 @@ export function initTrain(ctx) {
     try { feed.items = (await api.feed(feed.scope)).workouts; } catch (err) { el.innerHTML = emptyBox("Couldn't load the feed", esc(err.reason || err.message)); return; }
     el.innerHTML = feed.items.length ? feed.items.map((w) => card(w)).join("")
       : feed.scope === "mine" ? emptyBox("Nothing logged yet", "Log your first workout. New bests update your stats and level.", `<button type="button" class="btn btn-brand" data-log>+ Log a workout</button>`)
-      : feed.scope === "connections" ? emptyBox("Quiet in here", "Connect with people you lift with and their workouts show up here.", `<a class="btn btn-secondary" href="#board">Find people on the board</a>`)
+      : feed.scope === "connections" ? emptyBox("Quiet in here", "Connect with people you lift with and their workouts show up here.", `<a class="btn btn-secondary" href="#partners">Find people on the board</a>`)
       : emptyBox("No workouts yet", "Be the first to log one.", `<button type="button" class="btn btn-brand" data-log>+ Log a workout</button>`);
   }
 
@@ -599,7 +599,7 @@ export function initTrain(ctx) {
   });
   $("#msgText").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#msgForm").requestSubmit(); } });
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-msg]"); if (b) openThread(b.dataset.msg); });
-  document.addEventListener("spotme:messages", () => { if ($("#msgSheet").open) drawThread(); else ctx.refreshCounts(); if (location.hash === "#people") drawInbox(); });
+  document.addEventListener("spotme:messages", () => { if ($("#msgSheet").open) drawThread(); else ctx.refreshCounts(); if (location.hash === "#partners") drawInbox(); });
 
   /* ════════════ moderator queue ════════════ */
   async function drawModFlags() {
@@ -723,7 +723,7 @@ export function initTrain(ctx) {
       await drawTestDays(); ctx.refreshCounts();
     } catch (err) { toast(err.reason || err.message); b.disabled = false; }
   });
-  document.addEventListener("spotme:results", () => { if (location.hash === "#mine") drawTestDays(); });
+  document.addEventListener("spotme:results", () => { if (location.hash === "#sessions") drawTestDays(); });
 
   /* ════════════ the + button: log or post ════════════ */
   function openCreate() { if (!signedIn()) return openSignin(); openSheet("createSheet"); }
