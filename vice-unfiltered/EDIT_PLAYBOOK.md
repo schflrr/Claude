@@ -83,6 +83,8 @@ SFX laid over a meme hold or freeze should land about level with the voice (-14 
 | Deal-with-it glasses + B&W freeze (+ Rizz) | A smug "I did it" right before it goes wrong | Emiru 01 |
 | Unimpressed / skeptical kid + "Really?" (+ static) | Someone says something ridiculous or contradictory; use `really-clean` when the clip already has a quack bleep | Gator, Aura, Emiru 04, Stable Ronaldo 03 |
 | Skeptical kid held ~1.7 s in silence (no sound) | Deadpan ending where the stare is the joke | Emiru 04 V6 |
+| "Bruh" stare held ~1.2 s in silence → static | Someone explains a decision that makes no sense ("because he was letting me leave") | Steve 10 |
+| Undertaker bell + punch-in on the face | The exact moment a confident line backfires in-game ("we're going positive from here" → turnover) | Steve 09 |
 | Peter Griffin dunk + CapCut explosion (1 s) | A big score/hype beat mid-clip | Steve Sack Count |
 | Crying Jordan (team-jersey version when it's a team's L) + sad violin, held | Someone else's L (never the creator's) | Steve Sack Count |
 | COOKED dog | "We're cooked" / failed attempt | Foltyn 08, Steve 04 |
