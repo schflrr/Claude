@@ -218,17 +218,27 @@ def inside_objs():
 def per_frame(i):
     f = F[i]
     for o in objs.values(): o.visible_camera = True
+    for spec in os.environ.get("HIDE", "").split(","):   # HIDE=s26:14493-14591 hides a mesh outright (no camera, no shadow) on those frames
+        if ":" in spec:
+            k, r = spec.split(":"); a, b = map(int, r.split("-"))
+            if k in objs: objs[k].visible_shadow = objs[k].visible_camera = not (a <= i <= b)
     for o in inside_objs():   # safety net: an object the camera ended up inside is hidden from the camera for this frame
         if not o.name.startswith("fig"): o.visible_camera = False
     # micro chapters (shots 19-30): objects hundreds of times the figure's size (key, runner, chair...) cast no shadow, so the tiny
     # world keeps the window light it has in the approved previews instead of sitting in the key's real shade
     figH = f["figScale"] * 1.75; micro = 19 <= f["shot"] <= 33
     camd = float(np.linalg.norm(np.array(f["cam"]["pos"]) - np.array(f["figPos"]))); lim = 150 * max(figH, camd)
+    for spec in os.environ.get("HOLDLIM", "").split(","):   # HOLDLIM=14493-14600: keep the shadow-cull size limit of the range's first frame (no shadows popping in mid pull-back)
+        if "-" in spec:
+            a, b = map(int, spec.split("-"))
+            if a <= i <= b:
+                f0 = F.get(a, f); micro = True
+                lim = 150 * max(f0["figScale"] * 1.75, float(np.linalg.norm(np.array(f0["cam"]["pos"]) - np.array(f0["figPos"]))))
     for bs in fig_mats: bs.inputs["Subsurface Scale"].default_value = 0.004 * K * 0.15 * min(1.0, figH / 0.15)   # clay glow scales with the figure
     for k, o in objs.items():
         if k.startswith("fig") or not o.get("diag"): continue
         sz = o["diag"] * max(o.matrix_world.to_scale()) / K
-        o.visible_shadow = not (micro and sz > lim) and o.get("cast0", True)
+        o.visible_shadow = not (micro and sz > lim) and o.get("cast0", True) and o.visible_camera
     for m in ghost_mats: m.node_tree.nodes["ghostmix"].inputs[0].default_value = f.get("ghostOp", 0.18)
     if drop_obj is not None:
         v = drop_base.copy(); d = f.get("dent")
@@ -236,6 +246,21 @@ def per_frame(i):
             loc, depth, r = np.array(d[:3], dtype=np.float32), d[3], d[4]; n = v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-12)
             k = np.exp(-((np.linalg.norm(v - loc, axis=1) / r) ** 2)); v = v - n * (depth * k)[:, None]
         drop_obj.data.vertices.foreach_set("co", v.astype(np.float32).ravel()); drop_obj.data.update()
+if os.environ.get("PICK"):   # debug: name the meshes under a 5x3 grid of rays for each frame
+    for i in want:
+        sc.frame_set(i + 1); per_frame(i); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); cw = cam.matrix_world; o = cw.translation.copy(); q = cw.to_quaternion(); hits = []
+        tx = math.tan(cd.angle_x / 2); ty = math.tan(cd.angle_y / 2)
+        for yy in (0.5, 0, -0.5):
+            for xx in (-0.8, -0.4, 0, 0.4, 0.8):
+                d = (q @ Vector((xx * tx, yy * ty, -1))).normalized(); p0 = o + d * cd.clip_start; nm = "-"
+                for _ in range(20):
+                    hit, loc, nor, idx, ob, _m = sc.ray_cast(dg, p0, d)
+                    if not hit: break
+                    if ob.visible_camera and not ob.hide_render: nm = ob.name + ("<" if nor.dot(d) > 0 else ""); break
+                    p0 = loc + d * 1e-7
+                hits.append(nm)
+        print("pick", i, " ".join(hits), flush=True)
+    sys.exit(0)
 if os.environ.get("CHECK"):   # report frames whose camera sits inside a mesh (first hit is a back face) instead of rendering
     for i in want:
         sc.frame_set(i + 1); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); cw = cam.matrix_world; o = cw.translation.copy(); q = cw.to_quaternion(); bad = []
