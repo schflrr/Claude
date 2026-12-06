@@ -193,20 +193,62 @@ def receiver(t):
         if 0 <= age < 1.6: add += (np.exp(-((rr - (40 + age * 240)) / 9.0) ** 2) * a * (1 - age / 1.6) * 160)[..., None] * np.array([0.70, 0.62, 1.0])
     f[y0:y0 + 840, x0:x0 + 840] += add
     return np.clip(f, 0, 255).astype(np.uint8)
+# ---------- illustration plates (ChatGPT stills chosen by the owner; prepared by art.py): slow camera + twinkling stars ----------
+_plates = {}
+def plate(name):
+    if name not in _plates:
+        im = cv2.cvtColor(cv2.imread(f"art/{name}.png"), cv2.COLOR_BGR2RGB).astype(np.float32); z = np.load(f"art/{name}_stars.npz")
+        r = np.random.default_rng(len(name)); n = int(z["n"])
+        _plates[name] = (im, z["lab"], r.uniform(0.12, 0.5, n), r.uniform(0, 1, n), r.uniform(0.15, 0.45, n))
+    return _plates[name]
+def twinkle(name, t):
+    im, lab, fq, ph, amp = plate(name); fac = 1 + amp * np.sin(2 * np.pi * (fq * t + ph)); fac[0] = 1.0
+    return im * fac[lab][..., None]
+def camera(im, z, dx=0.0, dy=0.0, rot=0.0):
+    M = cv2.getRotationMatrix2D((W / 2, H / 2), rot, z); M[0, 2] += dx; M[1, 2] += dy
+    return cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+F_ILL = font(40, 400)
+def label(img, text="Illustration", al=1.0):
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(lay).text((W - 70, H - 60), text, font=F_ILL, anchor="rs", fill=(190, 196, 225, int(170 * al)))
+    img.alpha_composite(lay)
+SHIP2, FEED = (3150.0, 1480.0), (1148.0, 732.0)      # the ship's light (open sky, lower right) and the dish's receiver (its feed)
+def blob(f, c, sig, amp, col):
+    x0, y0 = int(c[0] - 5 * sig), int(c[1] - 5 * sig); yy, xx = np.mgrid[y0:y0 + int(10 * sig), x0:x0 + int(10 * sig)]
+    f[y0:y0 + yy.shape[0], x0:x0 + yy.shape[1]] += (np.exp(-((xx - c[0]) ** 2 + (yy - c[1]) ** 2) / (2 * sig * sig)) * amp)[..., None] * np.array(col)
+def dish(t):   # 6:30-7:05: the receiver far away; the ship's light fades a step with each ping; the dish glows as each one arrives
+    a, b = 390.0, 425.0; u = sm(a, b, t); f = twinkle("dish", t) * 0.9
+    lvl = 1.0
+    for p, am in PULSES:
+        if t >= p: lvl = am
+    lvl *= 1 - 0.7 * sm(414.0, 420.0, t)
+    blob(f, SHIP2, 9.0, 300 * lvl, (0.92, 0.95, 1.0)); blob(f, SHIP2, 34.0, 150 * lvl, (0.80, 0.74, 1.0)); blob(f, SHIP2, 110.0, 40 * lvl, (0.62, 0.55, 1.0))
+    for p, am in PULSES:
+        age = t - p
+        if 0 <= age < 1.4: g = am * math.exp(-age / 0.35) * min(1, age / 0.05); blob(f, FEED, 22.0, 230 * g, (0.75, 0.68, 1.0)); blob(f, FEED, 90.0, 70 * g, (0.62, 0.55, 1.0))
+    return np.clip(camera(f, lerp(1.04, 1.11, u), lerp(60, -60, u), lerp(-20, 25, u), lerp(0, 0.35, u)), 0, 255).astype(np.uint8)
+GAL = (40.0, 47.0)
+def galaxy(t):  # 0:40-0:47: "Like the one in the middle of our galaxy"
+    u = sm(GAL[0], GAL[1], t); f = twinkle("galaxy", t) * 0.92
+    return np.clip(camera(f, lerp(1.0, 1.08, u), 0, 0, lerp(0, 1.2, u)), 0, 255).astype(np.uint8)
 def end_card(t):
-    im = Image.new("RGB", (W, H), (4, 4, 14)); d = ImageDraw.Draw(im); al = sm(480.2, 481.2, t)
-    for x, y, r, b in STARS[:600]: d.ellipse([x - r, y * 1.25 - r, x + r, y * 1.25 + r], fill=tuple(int(v * b * 0.6) for v in (215, 222, 255)))
-    d.text((W / 2, H / 2 - 40), "One More Orbit", font=F_END, anchor="mm", fill=tuple(int(c * al + 4 * (1 - al)) for c in ICE))
+    u = sm(480.0, 485.0, t); f = twinkle("nebula", t) * (0.55 * sm(480.0, 480.6, t))
+    im = Image.fromarray(np.clip(camera(f, lerp(1.0, 1.035, u), 0, 0, lerp(0, -0.4, u)), 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); al = sm(480.2, 481.2, t)
+    d.text((W / 2, H / 2 - 40), "One More Orbit", font=F_END, anchor="mm", fill=tuple(int(c * al) for c in ICE))
     d.text((W / 2, H / 2 + 130), "Simulation: NASA's Goddard Space Flight Center / J. Schnittman and B. Powell", font=F_CRED, anchor="mm", fill=tuple(int(c * al) for c in (150, 156, 190)))
+    d.text((W / 2, H / 2 + 200), "Illustrations: AI-generated images", font=F_CRED, anchor="mm", fill=tuple(int(c * al) for c in (150, 156, 190)))
     return np.asarray(im)
+ART = [(int(GAL[0] * FPS), int(GAL[1] * FPS)), (int(390 * FPS), int(425 * FPS)), (int(480 * FPS), N)]   # frames these change
 # ---------- pass 2: frames ----------
 def frame(i):
     t = i / FPS; k = shot(t)[0]
     if k == "END": base = end_card(t)
-    elif k == "H": base = receiver(t)
+    elif k == "H": base = dish(t)
     else:
         p = f"{SKY}/{i:05d}.jpg"; base = cv2.cvtColor(cv2.imread(p), cv2.COLOR_BGR2RGB) if os.path.exists(p) else np.zeros((H, W, 3), np.uint8)
+        if GAL[0] - 0.5 <= t < GAL[1] + 0.5:   # dissolve in and out of the galaxy over half a second
+            x = sm(GAL[0] - 0.5, GAL[0], t) * (1 - sm(GAL[1], GAL[1] + 0.5, t)); base = (base * (1 - x) + galaxy(min(max(t, GAL[0]), GAL[1])) * x).astype(np.uint8)
     img = Image.fromarray(base).convert("RGBA")
+    if k == "H" or GAL[0] <= t < GAL[1]: label(img)
     cp = f"work/cockpit/{i:05d}.png"
     if os.path.exists(cp) and cockpit(t): img.alpha_composite(Image.open(cp).convert("RGBA").resize((W, H), Image.BICUBIC))
     for L in (scale_layer(t, i) if k == "C2" else None, clock_layer(t) if k == "F4" else None, text_layer(t)):
@@ -223,6 +265,13 @@ if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "sky": run_sky()
     elif cmd == "final": run_final(*(sys.argv[2:3] or ["work/video.mp4"]), *map(int, sys.argv[3:5]))
+    elif cmd == "art":   # render only the frames the illustrations change -> work/art/NNNNN.jpg (optionally just frames i0:i1)
+        os.makedirs("work/art", exist_ok=True); i0, i1 = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (0, N)
+        GA = (int((GAL[0] - 0.5) * FPS), int((GAL[1] + 0.5) * FPS))
+        for a, b in [GA] + ART[1:]:
+            for i in range(max(a, i0), min(b, i1)):
+                cv2.imwrite(f"work/art/{i:05d}.jpg", cv2.cvtColor(frame(i), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 95])
+        print("art done", i0, i1)
     elif cmd == "stills":
         tiles = []
         for tt in map(float, sys.argv[2:]):
