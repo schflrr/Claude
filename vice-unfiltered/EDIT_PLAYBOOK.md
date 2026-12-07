@@ -155,6 +155,10 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   (discovery/reveal). Pick by what makes this moment clickable, rotate across a batch, label each prompt with its style.
 - Face, headline and key action inside the centre 3:4 (TikTok grid). Headline readable at phone size, spelled exactly.
 - Truth check: the arrow/object must be the thing the headline is about (the Crocodon cover pointed at a scorpion).
+- **ASR hears "chat" as "Jack" (owner, 2026-12-07, Steve 09 shipped with "Clip it, Jack!").** Streamers talk to
+  their chat constantly: "clip it, chat", "chat, look", "you run with the chat". Any name the ASR puts in a line
+  addressed to the audience (Jack, Chad, Chet, Jett) is almost always "chat". Listen to it, and don't caption a name
+  unless that person is actually there or named on screen.
 - **Headline colours (owner, 2026-12-07): yellow is one option, not the default.** Every ChatGPT prompt had line 2
   in yellow; going to zero yellow is wrong too. Treat yellow as one colour in the rotation with red, bright green,
   hot pink, cyan blue, orange and purple, picked by what fits the moment. In a creator batch, mix them: roughly one
