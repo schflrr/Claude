@@ -155,12 +155,11 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   (discovery/reveal). Pick by what makes this moment clickable, rotate across a batch, label each prompt with its style.
 - Face, headline and key action inside the centre 3:4 (TikTok grid). Headline readable at phone size, spelled exactly.
 - Truth check: the arrow/object must be the thing the headline is about (the Crocodon cover pointed at a scorpion).
-- **Headline colours (owner, 2026-12-07, said twice): the thumbnail headline is NOT yellow by default.** Every
-  ChatGPT prompt had line 2 in yellow, which got old fast. Pick the accent line's colour by meaning and rotate across a
-  batch: red (fail/shock), bright green (money/win/sick), hot pink, bright cyan blue, bright orange, purple, or
-  white-on-white with a coloured underline. At most one yellow headline per creator batch, never two in a row. Before
-  sending a batch, check the prompts side by side for repeated colours. Yellow arrows/circles are fine; this is about
-  the headline text.
+- **Headline colours (owner, 2026-12-07): yellow is one option, not the default.** Every ChatGPT prompt had line 2
+  in yellow; going to zero yellow is wrong too. Treat yellow as one colour in the rotation with red, bright green,
+  hot pink, cyan blue, orange and purple, picked by what fits the moment. In a creator batch, mix them: roughly one
+  yellow per 3–4 thumbnails, and no colour on more than two in a row. Check the batch's prompts side by side before
+  sending. Yellow arrows and circles are fine.
 - Reach campaigns (no-AI rule): offer a real-frame cover as the safe option alongside any ChatGPT prompt.
 
 ## Targeted image edits
