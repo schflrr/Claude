@@ -134,10 +134,8 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   (`tools/cut_symbols.py`, outline and 3D drop rebuilt to match the letters); only `:` falls back to Barlow Black Italic. White by default; highlight only
   the one or two words that carry the line: **yellow** = key word/claim, **red** = danger/fail/shock, **green** =
   money/numbers/win (tinted letters keep the black outline, plus a soft glow in their own colour).
-  **Owner, 2026-12-07: highlights don't need to be yellow all the time.** Keep highlighting the key words as usual,
-  but spread the colour across the owner's whole pack: **blue** `{b:}`, **orange** `{o:}`, **purple** `{p:}`,
-  **pink** `{k:}` as well as yellow/red/green. Don't reuse the same colour on back-to-back lines, and use yellow
-  at most once or twice a clip. Red still marks the fail/punchline. Lacy 06 Summon V3 is the reference.
+  Spread subtitle highlight colours across the whole pack too (**blue** `{b:}`, **orange** `{o:}`, **purple**
+  `{p:}`, **pink** `{k:}` as well as yellow/red/green) rather than defaulting to yellow; Lacy 06 Summon V3 is the reference.
   Job event: `{"type": "subtitle", "text": "IT SAYS I'M {r:SPOTTED}!", "from": .., "to": .., "y": 0.78}` (size = cap
   height, default 72 px; max width 900). Replaces the old white-box subtitles. The hook caption box is unchanged.
   Placement rules above still apply.
@@ -157,6 +155,12 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   (discovery/reveal). Pick by what makes this moment clickable, rotate across a batch, label each prompt with its style.
 - Face, headline and key action inside the centre 3:4 (TikTok grid). Headline readable at phone size, spelled exactly.
 - Truth check: the arrow/object must be the thing the headline is about (the Crocodon cover pointed at a scorpion).
+- **Headline colours (owner, 2026-12-07, said twice): the thumbnail headline is NOT yellow by default.** Every
+  ChatGPT prompt had line 2 in yellow, which got old fast. Pick the accent line's colour by meaning and rotate across a
+  batch: red (fail/shock), bright green (money/win/sick), hot pink, bright cyan blue, bright orange, purple, or
+  white-on-white with a coloured underline. At most one yellow headline per creator batch, never two in a row. Before
+  sending a batch, check the prompts side by side for repeated colours. Yellow arrows/circles are fine; this is about
+  the headline text.
 - Reach campaigns (no-AI rule): offer a real-frame cover as the safe option alongside any ChatGPT prompt.
 
 ## Targeted image edits
