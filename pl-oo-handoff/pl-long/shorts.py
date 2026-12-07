@@ -27,7 +27,24 @@ def card(t):
     for a, b, _ in comp.COPY:
         u = min((t - (a - 0.7)) / 0.6, ((b + 0.7) - t) / 0.6); v = max(v, min(1.0, max(0.0, u)))
     return v * v * (3 - 2 * v)
-ROOM = 470; SIDE = 300
+ROOM = 640; SIDE = 300; PAD = 520; BADGE = (120, 90, 650, 480)   # the film's badge (4K): x0, y0, x1, y1
+def crop(fr, x0, y0):
+    """The CW x CH window at (x0, y0) of a 4K frame, scaled to 1080x1920. Where y0 < 0 (only while a thought bubble needs room above a
+    head at the top of the film frame) the rows above the frame are a heavily blurred stretch of its top rows."""
+    if x0 < BADGE[2] and y0 < BADGE[3]:                                      # the film's own badge would show: paint it out
+        fr = fr.copy(); bx0, by0, bx1, by1 = BADGE; sub = fr[0:by1 + 60, 0:bx1 + 60]
+        m = np.zeros(sub.shape[:2], np.uint8); m[by0:by1, bx0:bx1] = 255
+        small = cv2.inpaint(cv2.resize(sub, None, fx=0.25, fy=0.25), cv2.resize(m, None, fx=0.25, fy=0.25), 5, cv2.INPAINT_TELEA)
+        big = cv2.GaussianBlur(cv2.resize(small, (sub.shape[1], sub.shape[0])), (0, 0), 6)
+        a = cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), 12)[..., None]
+        fr[0:by1 + 60, 0:bx1 + 60] = (sub * (1 - a) + big * a).astype(np.uint8)
+    if y0 >= 0: return cv2.resize(fr[y0:y0 + CH, x0:x0 + CW], (W, H), interpolation=cv2.INTER_LANCZOS4)
+    top = fr[0:CH + y0, x0:x0 + CW]; band = fr[0:120, x0:x0 + CW]
+    fill = cv2.GaussianBlur(cv2.resize(band, (CW, -y0 + 160), interpolation=cv2.INTER_LINEAR), (0, 0), 60)[:-y0]
+    edge = np.linspace(0, 1, 160)[:, None, None]                              # feather the seam into the frame
+    top = top.copy(); seam = cv2.GaussianBlur(band, (0, 0), 60); seam = cv2.resize(seam, (CW, 160))
+    top[:160] = (top[:160] * edge + seam * (1 - edge)).astype(np.uint8)
+    return cv2.resize(np.vstack([fill, top]), (W, H), interpolation=cv2.INTER_LANCZOS4)
 def window(i0, i1):
     """Window corner per frame (4K): centred on the figure when it is on screen, else the frame centre; smoothed over ~1.2 s,
     no faster than a slow pan; kept below the card band while a card is up."""
@@ -49,7 +66,7 @@ def window(i0, i1):
     if need.any():
         need = np.array([need[max(0, j - 20):j + 21].max() for j in range(len(need))])
         need = np.convolve(np.pad(need, 15, mode="edge"), np.ones(31) / 31, "valid")
-    y0 = np.maximum(y0 - need, 0)
+    y0 = np.maximum(y0 - need, -PAD)   # above the film frame: crop() fills it with a soft blur of the top rows
     # ... and keep the head well inside the window sideways while it is up
     x0 = cx - CW / 2
     side = np.array([(min(0.0, (BH[i][2][0] - x0[i - i0]) - SIDE) + max(0.0, (BH[i][2][0] - x0[i - i0]) - (CW - SIDE))) if i in BH else 0.0
@@ -58,7 +75,17 @@ def window(i0, i1):
         side = np.array([max(side[max(0, j - 20):j + 21], key=abs) for j in range(len(side))])
         side = np.convolve(np.pad(side, 15, mode="edge"), np.ones(31) / 31, "valid")
         cx = np.clip(cx + side, CW / 2, W4 - CW / 2)
-    return (cx - CW / 2).round().astype(int), np.maximum(y0, lo).round().astype(int)
+    # never show the film's own badge ("NEXT SHRINK" / "7 shrinks", top left of the 4K frame, x < 630, y < 400): slide right of it
+    yy = np.where(lo > 0, np.maximum(y0, lo), y0); x0 = cx - CW / 2
+    dfc = np.where(yy < 480, np.maximum(0.0, 640 - x0), 0.0)
+    # ... but never so far that a bubble's head leaves the window (crop() paints out what is left of the badge instead)
+    for k, i in enumerate(range(i0, i1)):
+        if i in BH: dfc[k] = min(dfc[k], max(0.0, (BH[i][2][0] - x0[k]) - (BH[i][2][2] + 90)))
+    if dfc.any():
+        dfc = np.array([dfc[max(0, j - 20):j + 21].max() for j in range(len(dfc))])
+        dfc = np.convolve(np.pad(dfc, 15, mode="edge"), np.ones(31) / 31, "valid")
+        cx = np.clip(cx + dfc, CW / 2, W4 - CW / 2)
+    return (cx - CW / 2).round().astype(int), np.where(lo > 0, np.maximum(y0, lo), y0).round().astype(int)
 def wrap(text, fnt, maxw, d):
     out = []
     for para in text.replace("\n", " ").split("  "):
@@ -99,8 +126,8 @@ def bubble_plan(i0, wx, wy):
     for k, (a, d, s) in enumerate(bubbles.PL):
         fr = [i for i in sorted(BH) if BH[i][0] == k and i0 <= i < i0 + n]
         if not fr: continue
-        hs = [((BH[i][2][0] - wx[i - i0]) * sc, (BH[i][2][1] - wy[i - i0]) * sc) for i in fr]
-        for i, (cx, cy, dots) in zip(fr, bubbles.track(hs, s, W, H, 0.78, 24)): out[i] = (s, BH[i][1], d, cx, cy, dots)
+        hs = [((BH[i][2][0] - wx[i - i0]) * sc, (BH[i][2][1] - wy[i - i0]) * sc, BH[i][2][2] * sc) for i in fr]
+        for i, (cx, cy, dots) in zip(fr, bubbles.track_below_header(hs, s, W, H, 0.78)): out[i] = (s, BH[i][1], d, cx, cy, dots)
     return out
 def bubble(img, i, P):
     if i in P: s, u, d, cx, cy, dots = P[i]; bubbles.draw(img, s, u, d, 0.78, cx, cy, dots)
@@ -117,7 +144,7 @@ def make(n):
         if len(buf) < sz: raise SystemExit(f"short read at {k}")
         i = i0 + k; t = i / FPS
         fr = np.frombuffer(buf, np.uint8).reshape(H4, W4, 3)
-        im = cv2.resize(fr[wy[k]:wy[k] + CH, wx[k]:wx[k] + CW], (W, H), interpolation=cv2.INTER_LANCZOS4)
+        im = crop(fr, wx[k], wy[k])
         img = Image.fromarray(im).convert("RGBA")
         img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, last))
         bubble(img, i, P)
@@ -144,7 +171,7 @@ def still(t, n):
     a, b, header = PARTS[n - 1]; i = int(round(t * FPS))
     fr = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
     fr = np.frombuffer(fr, np.uint8).reshape(H4, W4, 3); i0 = int(a * FPS); wx, wy = window(i0, int(b * FPS)); x0, y0 = wx[i - i0], wy[i - i0]; P = bubble_plan(i0, wx, wy)
-    img = Image.fromarray(cv2.resize(fr[y0:y0 + CH, x0:x0 + CW], (W, H), interpolation=cv2.INTER_LANCZOS4)).convert("RGBA")
+    img = Image.fromarray(crop(fr, x0, y0)).convert("RGBA")
     img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, n == len(PARTS))); bubble(img, i, P); return img.convert("RGB")
 if __name__ == "__main__" and sys.argv[1:2] == ["still"]:
     os.makedirs(f"{OUT}/stills", exist_ok=True)

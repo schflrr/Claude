@@ -10,30 +10,30 @@ INK = (24, 25, 29); PAPER = (250, 249, 245)
 
 # PL: (start s, length s, line). Every one sits in a gap between captions, with the figure on screen the whole time.
 PL = [
-    (26.6, 3.6, "I should've just\nbought a lanyard"),
-    (55.0, 4.0, "my therapist is NOT\ngonna believe this"),
+    (53.6, 3.6, "I should've just\nbought a lanyard"),
+    (67.8, 4.0, "my therapist is NOT\ngonna believe this"),
     (75.0, 4.2, "if I don't make it,\ndelete my search history"),
-    (101.0, 4.0, "a coin is now\nmy whole net worth"),
-    (116.5, 4.2, "this shoe smells\nlike 2019"),
+    (100.9, 4.0, "a coin is now\nmy whole net worth"),
+    (115.7, 4.2, "this shoe smells\nlike 2019"),
     (139.0, 4.0, "5 second rule\nabout to go crazy"),
     (145.0, 4.0, "I could live off\nthis crumb till 2031"),
     (174.0, 4.2, "not climbing that,\nI have a sprained ego"),
     (196.0, 4.2, "why is he staring…\nare we dating now"),
     (208.5, 4.0, "don't tell my mom\nI'm friends with an ant"),
-    (228.2, 3.8, "I'm fine.\nmy dignity is not"),
-    (240.5, 4.0, "who greased\nthe floor bro"),
-    (255.0, 4.2, "this drop has\nmore rizz than me"),
-    (278.5, 4.0, "I did not sign up\nfor a splash pad"),
-    (295.0, 4.0, "new fear unlocked"),
+    (239.8, 3.8, "I'm fine.\nmy dignity is not"),
+    (253.8, 4.0, "who left water\non the floor bro"),
+    (289.8, 4.2, "this drop has\nmore rizz than me"),
+    (295.6, 4.0, "I did not sign up\nfor a splash pad"),
+    (301.2, 4.0, "new fear unlocked"),
     (322.0, 4.2, "whose hair is this.\nI live alone."),
     (344.0, 4.0, "dandruff avalanche,\nwe're so back"),
-    (366.0, 4.2, "gonna be late to work\nby like 6 years"),
+    (365.7, 3.8, "gonna be late to work\nby like 6 years"),
     (390.0, 4.0, "these cells are giving\nmain character"),
-    (406.0, 4.0, "never washed my hands.\nthis is karma"),
+    (405.9, 4.0, "never washed my hands.\nthis is karma"),
     (427.5, 4.2, "if I sneeze rn I become\na weather event"),
     (452.0, 4.2, "I can hear colors now"),
     (464.5, 4.2, "Siri, how tall am I"),
-    (482.0, 4.4, "mom come pick me up\nI'm scared"),
+    (481.8, 4.4, "mom come pick me up\nI'm scared"),
     (509.0, 4.6, "walked all this way\nfor a key I can't lift.\nsounds like my 20s"),
 ]
 # OO: (start, length, line, head x, head y in the 3840x2160 frame); the pilot is only on screen in shots A, G1, G3 and I1
@@ -42,13 +42,14 @@ OO = [   # head: [(t, x, y), ...] the top of the pilot's helmet, linear in betwe
     (299.0, 4.6, "my car insurance does\nNOT cover this", [(299.0, 1890, 1175), (300.0, 1884, 1180), (304.0, 1856, 1210)]),
     (340.6, 4.4, "if this is a simulation\nI want a refund", [(340.6, 1534, 1320), (345.0, 1530, 1335)]),
     (354.0, 4.6, "tell my mom\nI was cool", [(354.0, 1520, 1405), (358.6, 1520, 1415)]),
-    (433.4, 3.4, "read receipts: off", [(433.4, 1560, 2140)]),
 ]
+HELMET = 200.0   # the pilot's helmet radius in the 4K frame
 def head_at(pts, t):
-    if t <= pts[0][0]: return pts[0][1:]
+    """(top x, top y, radius) of the pilot's helmet at time t."""
+    if t <= pts[0][0]: return pts[0][1:] + (HELMET,)
     for (t0, x0, y0), (t1, x1, y1) in zip(pts, pts[1:]):
-        if t <= t1: u = (t - t0) / (t1 - t0); return (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u)
-    return pts[-1][1:]
+        if t <= t1: u = (t - t0) / (t1 - t0); return (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, HELMET)
+    return pts[-1][1:] + (HELMET,)
 
 _f = {}
 def font(sz):
@@ -100,42 +101,45 @@ def dot(lay, c, r, al):
     ImageDraw.Draw(im).ellipse((s / 2 - r, s / 2 - r, s / 2 + r, s / 2 + r), fill=PAPER + (int(255 * al),))
     lay.alpha_composite(im, (int(c[0] - s / 2), int(c[1] - s / 2)))
 def natural_side(W, head, bw, px):
-    return 1 if head[0] + 120 * px + bw < W - 30 * px else -1
+    return 1 if head[0] + head[2] + 120 * px + bw < W - 30 * px else -1
+GAP = 200   # clear space (px at 4K scale) between the head and the cloud, where the dots go
 def cloud_at(W, H, head, bw, bh, px, top, sx):
-    """Cloud centre: up and to the sx side of the head; inside the frame, below y=top, never over the head."""
-    hx, hy = head
+    """Cloud centre: up and to the sx side of the head (head = top x, top y, radius); inside the frame, below y=top, and at least GAP
+    clear of the whole head."""
+    hx, hy, r = head; gap = GAP * px
     lo_x, hi_x = bw / 2 + 30 * px, W - bw / 2 - 30 * px
-    cx = min(max(hx + sx * (190 * px + bw * 0.42), lo_x), hi_x)
+    cx = min(max(hx + sx * (r * 0.5 + 150 * px + bw * 0.42), lo_x), hi_x)
     cy = min(max(hy - 230 * px - bh / 2, top + bh / 2 + 20 * px), H - bh / 2 - 20 * px)
-    hr = 70 * px
-    if cy + bh / 2 > hy - hr and abs(cx - hx) < bw / 2 + hr:          # pushed down onto the head by the top edge
-        for sgn in (sx, -sx):
-            nx = hx + sgn * (bw / 2 + hr + 40 * px)
-            if lo_x <= nx <= hi_x: return nx, cy
-        cy = min(hy + hr + bh / 2 + 120 * px, H - bh / 2 - 20 * px)    # no room either side: below the head
+    gv = hy - (cy + bh / 2)                                            # clear space above the head
+    if gv < gap:                                                       # pushed down by the top edge: make it up sideways
+        need = bw / 2 + r + gap - max(0.0, gv) * 0.6
+        if abs(cx - hx) < need:
+            for sgn in (sx, -sx):
+                nx = hx + sgn * need
+                if lo_x <= nx <= hi_x: return nx, cy
+            cy = min(hy + 2 * r + gap + bh / 2, H - bh / 2 - 20 * px)    # no room either side: below the head
     return cx, cy
 def dots_to(head, cx, cy, bw, bh, px):
-    """Three dots in a straight line from just off the head to the cloud's edge (centres and radii); none if the cloud touches the head."""
-    hx, hy = head
-    sxp, syp = hx + (12 if cx >= hx else -12) * px, hy + (-14 if cy < hy else 14) * px
+    """Three dots in a straight line from the edge of the head (a circle under the head top) to the edge of the cloud."""
+    hx, hy, r = head; ox, oy = hx, hy + r                              # head centre
     ix, iy = bw / 2 - bh * 0.22, bh / 2 - bh * 0.22
-    ex, ey = min(max(sxp, cx - ix), cx + ix), min(max(syp, cy - iy), cy + iy)
-    dx, dy = ex - sxp, ey - syp; L = math.hypot(dx, dy)
+    ex, ey = min(max(ox, cx - ix), cx + ix), min(max(oy, cy - iy), cy + iy)
+    dx, dy = ex - ox, ey - oy; L = math.hypot(dx, dy)
     if L < 1: return []
     ux, uy = dx / L, dy / L
-    # walk back from the end point to where the line leaves the cloud body
+    t0 = r + 14 * px                                                   # leave the head's edge
     t_edge = min((bw / 2 - abs(ex - cx)) / abs(ux) if abs(ux) > 1e-6 else 1e9, (bh / 2 - abs(ey - cy)) / abs(uy) if abs(uy) > 1e-6 else 1e9)
-    t_edge = max(0.0, t_edge - 8 * px)
-    free = L - t_edge
-    if free < 30 * px: return []
-    return [(sxp + ux * f * free, syp + uy * f * free, min(r * px, free * 0.16)) for f, r in ((0.16, 12), (0.47, 19), (0.80, 27))]
+    t1 = L - max(0.0, t_edge - 8 * px)                                 # reach the cloud's edge
+    free = t1 - t0
+    if free < 60 * px: return []
+    return [(ox + ux * (t0 + f * free), oy + uy * (t0 + f * free), min(rr * px, free * 0.16)) for f, rr in ((0.14, 12), (0.46, 19), (0.80, 27))]
 def track(heads, text, W, H, px=1.0, top=0.0):
     """Per-frame (cx, cy, dots) for one bubble, heads = head (x, y) per frame. The side is chosen once for the whole bubble and the
     cloud's path is smoothed, so it never jumps; the dots are then laid from each frame's head to the (smoothed) cloud."""
     img, m, bw, bh = cloud(text, px)
     sides = [natural_side(W, h, bw, px) for h in heads]; sx = 1 if sides.count(1) >= sides.count(-1) else -1
     C = [cloud_at(W, H, h, bw, bh, px, top, sx) for h in heads]
-    n = len(C); hr = 60 * px
+    n = len(C); hr = 150 * px
     def smooth(v, sig=6.0):
         o = []
         for j in range(n):
@@ -148,9 +152,9 @@ def track(heads, text, W, H, px=1.0, top=0.0):
     for _ in range(3):
         need = []
         for j in range(n):
-            hx, hy = heads[j]
-            if Y[j] + bh / 2 > hy - hr and Y[j] - bh / 2 < hy + hr and abs(X[j] - hx) < bw / 2 + hr:
-                sgn = 1 if X[j] >= hx else -1; need.append(sgn * (bw / 2 + hr + 20 * px - abs(X[j] - hx)))
+            hx, hy, r = heads[j]; g = hr + r
+            if Y[j] + bh / 2 > hy - hr and Y[j] - bh / 2 < hy + 2 * r + hr and abs(X[j] - hx) < bw / 2 + g:
+                sgn = 1 if X[j] >= hx else -1; need.append(sgn * (bw / 2 + g + 20 * px - abs(X[j] - hx)))
             else: need.append(0.0)
         if not any(need): break
         env = []
@@ -174,3 +178,11 @@ def draw(lay, text, u, dur, px, cx, cy, dots):
     if al < 1:
         a = im.getchannel("A").point(lambda v: int(v * al)); im = im.copy(); im.putalpha(a)
     lay.alpha_composite(im, (int(cx - im.width / 2), int(cy - im.height / 2)))
+def track_below_header(heads, text, W, H, px):
+    """For the Shorts: keep the bubble below the series header (y 215) if it fits there with its dots; only where the head is too high
+    for that (no room for the dots) let it go over the header."""
+    def fine(t): return all(len(d) == 3 for _, _, d in t) and all(cy < h[1] for (_, cy, _), h in zip(t, heads))
+    t = track(heads, text, W, H, px, 215)
+    if fine(t): return t
+    t2 = track(heads, text, W, H, px, 24)
+    return t2 if fine(t2) else t

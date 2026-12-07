@@ -11,18 +11,26 @@ F = {}
 for fn in sorted(os.listdir("exp2/frames")):
     for f in json.load(open(f"exp2/frames/{fn}")): F[f["i"]] = f
 def heads():
-    """frame -> (bubble index, local time, head xy)"""
-    out = {}
+    """frame -> (bubble index, local time, (head top x, y, head radius)) in 4K. Measured from the film's pixels (headtrack.py) where the
+    blue figure is found in most frames of the bubble (gaps filled from neighbours); else from the scene's figTop with radius 0.22 of the
+    figure's height. Smoothed over 0.5 s."""
+    import headtrack
+    HP = headtrack.measure(); out = {}
     for k, (a, d, s) in enumerate(bubbles.PL):
-        i0, i1 = int(round(a * FPS)), int(round((a + d) * FPS)); pts = []; last = None
-        for i in range(i0, i1 + 1):
-            v = F.get(i, {}).get("figTop", [0, 0, 0])
-            if v[2] and 0 < v[0] < 2560 and 0 < v[1] < 1440: last = (v[0] * 1.5, v[1] * 1.5)
-            pts.append(last)
-        first = next(p for p in pts if p); pts = [p or first for p in pts]
+        i0, i1 = int(round(a * FPS)), int(round((a + d) * FPS)); idx = list(range(i0, i1 + 1))
+        if sum(i in HP for i in idx) >= 0.8 * len(idx):
+            pts = [tuple(HP[i]) if i in HP else None for i in idx]
+        else:
+            pts = []
+            for i in idx:
+                v = F.get(i, {}).get("figTop", [0, 0, 0]); ft = F.get(i, {}).get("figFoot", [0, 0, 0])
+                pts.append((v[0] * 1.5, v[1] * 1.5, 0.22 * max(0.0, ft[1] - v[1]) * 1.5 if ft[2] else 60.0)
+                           if v[2] and 0 < v[0] < 2560 and 0 < v[1] < 1440 else None)
+        good = [j for j, p in enumerate(pts) if p]
+        pts = [pts[j] if pts[j] else pts[min(good, key=lambda g: abs(g - j))] for j in range(len(pts))]
         P = np.array(pts); ker = np.ones(15) / 15
-        sm = np.stack([np.convolve(np.pad(P[:, c], 7, mode="edge"), ker, "valid") for c in range(2)], 1)
-        for j, i in enumerate(range(i0, i1 + 1)): out[i] = (k, (i - i0) / FPS, tuple(sm[j]))
+        sm = np.stack([np.convolve(np.pad(P[:, c], 7, mode="edge"), ker, "valid") for c in range(3)], 1)
+        for j, i in enumerate(idx): out[i] = (k, (i - i0) / FPS, tuple(sm[j]))
     return out
 def plan():
     """frame -> (bubble index, local time, cx, cy, dots) in the 4K film."""

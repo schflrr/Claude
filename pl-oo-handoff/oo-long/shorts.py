@@ -181,8 +181,8 @@ def bubble_plan(i0, cxs):
         if not fr: continue
         hs = []
         for i in fr:
-            hx, hy = bubbles.head_at(pts, i / FPS); hs.append(((hx - int(round(cxs[i - i0] - WW / 2))) * sc, hy * sc))
-        for i, (cx, cy, dots) in zip(fr, bubbles.track(hs, s, VW, VH, 0.78, 24)): out[i] = (s, i / FPS - a, d, cx, cy, dots)
+            hx, hy, hr = bubbles.head_at(pts, i / FPS); hs.append(((hx - int(round(cxs[i - i0] - WW / 2))) * sc, hy * sc, hr * sc))
+        for i, (cx, cy, dots) in zip(fr, bubbles.track_below_header(hs, s, VW, VH, 0.78)): out[i] = (s, i / FPS - a, d, cx, cy, dots)
     return out
 def render(i, header, cx, P={}):
     img = Image.fromarray(picture(i, cx)).convert("RGBA"); img.alpha_composite(words(i / FPS, header))
