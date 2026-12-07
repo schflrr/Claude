@@ -190,8 +190,18 @@ def make(n):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmpv, "-ss", f"{a:.3f}", "-t", f"{d:.3f}", "-i", AUD, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
                     "-af", f"afade=t=in:d=0.25,afade=t=out:st={d - 0.8:.3f}:d=0.8,loudnorm=I=-15:TP=-2:LRA=11,aresample=48000,alimiter=limit=0.75:level=false",
                     "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-shortest", "-movflags", "+faststart", out], check=True)
-    os.remove(tmpv); print("made", out, f"{d:.1f}s", flush=True)
+    os.remove(tmpv); li = level(out); print("made", out, f"{d:.1f}s", f"{li:.1f} LUFS", flush=True)
 
+def level(out):
+    """Measure integrated loudness; if it is off -15 by more than 0.7 LU (single-pass loudnorm can overshoot on quiet end cards), apply a fixed gain."""
+    import re
+    r = subprocess.run(["ffmpeg", "-nostats", "-i", out, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+    li = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", r)[-1])
+    if abs(li + 15) <= 0.7: return li
+    tmp = out + ".lvl.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", out, "-map", "0", "-c:v", "copy", "-af", f"volume={-15 - li:.2f}dB", "-c:a", "aac", "-b:a", "160k",
+                    "-ar", "48000", "-movflags", "+faststart", tmp], check=True)
+    os.replace(tmp, out); return -15.0
 if __name__ == "__main__" and sys.argv[1:2] == ["still"]:
     os.makedirs(f"{OUT}/stills", exist_ok=True)
     for tt in sys.argv[2:]:
