@@ -134,9 +134,10 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   (`tools/cut_symbols.py`, outline and 3D drop rebuilt to match the letters); only `:` falls back to Barlow Black Italic. White by default; highlight only
   the one or two words that carry the line: **yellow** = key word/claim, **red** = danger/fail/shock, **green** =
   money/numbers/win (tinted letters keep the black outline, plus a soft glow in their own colour).
-  **Owner, 2026-12-07: "dont make all the texts be in yellow".** Most lines stay plain white: aim for highlights on
-  about 1 line in 4–5 (2–3 per 25 s clip), never one on every line, and don't default to yellow. Pick the colour by
-  meaning (red for the fail/punchline is often the right one). Lacy 06 Summon V2 is the reference.
+  **Owner, 2026-12-07: highlights don't need to be yellow all the time.** Keep highlighting the key words as usual,
+  but spread the colour across the owner's whole pack: **blue** `{b:}`, **orange** `{o:}`, **purple** `{p:}`,
+  **pink** `{k:}` as well as yellow/red/green. Don't reuse the same colour on back-to-back lines, and use yellow
+  at most once or twice a clip. Red still marks the fail/punchline. Lacy 06 Summon V3 is the reference.
   Job event: `{"type": "subtitle", "text": "IT SAYS I'M {r:SPOTTED}!", "from": .., "to": .., "y": 0.78}` (size = cap
   height, default 72 px; max width 900). Replaces the old white-box subtitles. The hook caption box is unchanged.
   Placement rules above still apply.
