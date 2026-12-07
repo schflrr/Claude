@@ -1,0 +1,49 @@
+"""Draws the thought bubbles (../bubbles.py PL list) onto the clean PL film -> ../previews/pl-long-4k.mp4 (audio copied unchanged).
+The bubble follows the top of the figure's head (exp2 figTop, smoothed over 0.5 s; held where the figure is briefly hidden)."""
+import json, os, sys, subprocess
+import numpy as np
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, os.path.join(HERE, ".."))
+import bubbles
+SRC, OUT, TMP = "../previews/pl-long-4k-clean.mp4", "../previews/pl-long-4k.mp4", "work/bubbles_video.mp4"
+W, H, FPS = 3840, 2160, 30
+F = {}
+for fn in sorted(os.listdir("exp2/frames")):
+    for f in json.load(open(f"exp2/frames/{fn}")): F[f["i"]] = f
+def heads():
+    """frame -> (bubble index, local time, head xy)"""
+    out = {}
+    for k, (a, d, s) in enumerate(bubbles.PL):
+        i0, i1 = int(round(a * FPS)), int(round((a + d) * FPS)); pts = []; last = None
+        for i in range(i0, i1 + 1):
+            v = F.get(i, {}).get("figTop", [0, 0, 0])
+            if v[2] and 0 < v[0] < 2560 and 0 < v[1] < 1440: last = (v[0] * 1.5, v[1] * 1.5)
+            pts.append(last)
+        first = next(p for p in pts if p); pts = [p or first for p in pts]
+        P = np.array(pts); ker = np.ones(15) / 15
+        sm = np.stack([np.convolve(np.pad(P[:, c], 7, mode="edge"), ker, "valid") for c in range(2)], 1)
+        for j, i in enumerate(range(i0, i1 + 1)): out[i] = (k, (i - i0) / FPS, tuple(sm[j]))
+    return out
+if __name__ == "__main__":
+    B = heads(); N = int(float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", SRC])) * FPS + 0.5)
+    dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", SRC, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                            "-c:v", "libx264", "-preset", "medium", "-b:v", "5000k", "-maxrate", "7500k", "-bufsize", "10000k", "-pix_fmt", "yuv420p", TMP],
+                           stdin=subprocess.PIPE)
+    n = 0
+    while True:
+        buf = dec.stdout.read(W * H * 3)
+        if len(buf) < W * H * 3: break
+        if n in B:
+            k, u, hd = B[n]; a, d, s = bubbles.PL[k]
+            lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); bubbles.draw(lay, hd, s, u, d, top=300)
+            bb = lay.getbbox()
+            if bb:
+                fr = np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy(); x0, y0, x1, y1 = bb
+                L = np.asarray(lay.crop(bb), np.float32); al = L[..., 3:] / 255
+                fr[y0:y1, x0:x1] = (fr[y0:y1, x0:x1] * (1 - al) + L[..., :3] * al + 0.5).astype(np.uint8); buf = fr.tobytes()
+        enc.stdin.write(buf); n += 1
+        if n % 900 == 0: print("frame", n, "of", N, flush=True)
+    enc.stdin.close(); enc.wait(); dec.wait()
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", TMP, "-i", SRC, "-map", "0:v", "-map", "1:a", "-c", "copy", "-movflags", "+faststart", OUT], check=True)
+    print("BUBBLEFILMDONE", n, flush=True)

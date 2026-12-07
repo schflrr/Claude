@@ -9,10 +9,10 @@ Usage: python shorts.py [PART ...]  ->  ../shorts/oo-partN.mp4 ;  python shorts.
 import os, sys, subprocess, math
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFilter
-HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
-import comp
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, ".."))
+import comp, bubbles
 from comp import W, H, FPS, sm, lerp, shot, COPY, CHIPS, LABELS, CREDIT, ICE, LILAC, TEAL, CLK_L, CLK_C, hms, GAL
-AUD = "../previews/oo-black-hole-long-4k-music.mp4"; OUT = "../shorts"; os.makedirs(OUT, exist_ok=True)
+AUD = "../previews/oo-black-hole-long-4k-music-clean.mp4"; OUT = "../shorts"; os.makedirs(OUT, exist_ok=True)
 VW, VH = 1080, 1920
 WW = int(round(H * 9 / 16)) // 2 * 2          # 1215 -> 1214: full-height 9:16 window
 PARTS = [(0.0, 80.0, "Part 1 · As heavy as 4.3 million Suns"), (80.0, 170.0, "Part 2 · Light that goes all the way around"),
@@ -173,8 +173,14 @@ def words(t, header):
     if len(_lay) > 300: _lay.clear()
     _lay[key] = lay; return lay
 
+def bubble(img, t, cx):
+    """The film's thought bubble (../bubbles.py OO) for the full-height window centred at cx."""
+    for a, d, s, pts in bubbles.OO:
+        if a <= t <= a + d:
+            hx, hy = bubbles.head_at(pts, t); sc = VW / WW
+            bubbles.draw(img, ((hx - (int(round(cx - WW / 2)))) * sc, hy * sc), s, t - a, d, px=0.78, top=24)
 def render(i, header, cx):
-    img = Image.fromarray(picture(i, cx)).convert("RGBA"); img.alpha_composite(words(i / FPS, header)); return img.convert("RGB")
+    img = Image.fromarray(picture(i, cx)).convert("RGBA"); img.alpha_composite(words(i / FPS, header)); bubble(img, i / FPS, cx); return img.convert("RGB")
 
 def make(n):
     a, b, header = PARTS[n - 1]; i0, i1 = int(round(a * FPS)), int(round(b * FPS)); N = i1 - i0

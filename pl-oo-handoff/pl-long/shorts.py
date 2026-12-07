@@ -6,9 +6,11 @@ Usage: python shorts.py [PART ...]   (default: all)  ->  ../shorts/pl-partN.mp4"
 import json, os, subprocess, sys
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFilter
-HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, ".."))
 import comp
-SRC = "../previews/pl-long-4k.mp4"; OUT = "../shorts"; os.makedirs(OUT, exist_ok=True)
+SRC = "../previews/pl-long-4k-clean.mp4"   # without the bubbles; they are drawn again for the vertical frame
+import bubbles, bubble_film
+BH = bubble_film.heads(); OUT = "../shorts"; os.makedirs(OUT, exist_ok=True)
 FPS, W4, H4, W, H = 30, 3840, 2160, 1080, 1920
 BAND = int(0.25 * H4); CH = H4 - BAND; CW = int(round(CH * 9 / 16)) // 2 * 2     # 912 x 1620 window; it stays below BAND while a 16:9 card is up (cards reach 0.24 H)
 # parts: (in s, out s, header) at chapter breaks, each a complete beat with its payoff
@@ -25,6 +27,7 @@ def card(t):
     for a, b, _ in comp.COPY:
         u = min((t - (a - 0.7)) / 0.6, ((b + 0.7) - t) / 0.6); v = max(v, min(1.0, max(0.0, u)))
     return v * v * (3 - 2 * v)
+ROOM = 470
 def window(i0, i1):
     """Window corner per frame (4K): centred on the figure when it is on screen, else the frame centre; smoothed over ~1.2 s,
     no faster than a slow pan; kept below the card band while a card is up."""
@@ -41,6 +44,12 @@ def window(i0, i1):
     cx = np.clip(smooth(xs, 14), CW / 2, W4 - CW / 2)
     y0 = np.clip(smooth(ys, 10) - CH * 0.48, 0, H4 - CH)
     lo = np.array([BAND * card(i / FPS) for i in range(i0, i1)])
+    # while a thought bubble is up, tilt up so the head sits at least ROOM px (4K) below the window top and the bubble fits above it
+    need = np.array([max(0.0, ROOM - (BH[i][2][1] - y0[i - i0])) if i in BH else 0.0 for i in range(i0, i1)])
+    if need.any():
+        need = np.array([need[max(0, j - 20):j + 21].max() for j in range(len(need))])
+        need = np.convolve(np.pad(need, 15, mode="edge"), np.ones(31) / 31, "valid")
+    y0 = np.maximum(y0 - need, 0)
     return (cx - CW / 2).round().astype(int), np.maximum(y0, lo).round().astype(int)
 def wrap(text, fnt, maxw, d):
     out = []
@@ -76,6 +85,11 @@ def end_card(t):
         txt = wrap(s, comp.font(52, 600), W - 160, d); comp.halo_text(lay, (W // 2, y), txt, comp.font(52, 600), comp.CHALK, a); y += 90 * (txt.count("\n") + 1) + 70
     comp.halo_text(lay, (W // 2, y + 80), wrap("Possibility Lab · sources in the description", comp.font(38, 500), W - 160, d), comp.font(38, 500), comp.GRAPHITE, a)
     return lay
+def bubble(img, i, x0, y0):
+    """The film's thought bubble at frame i, drawn for the vertical frame (window corner x0, y0 in 4K)."""
+    if i not in BH: return
+    k, u, (hx, hy) = BH[i]; a, d, s = bubbles.PL[k]; sc = W / CW
+    bubbles.draw(img, ((hx - x0) * sc, (hy - y0) * sc), s, u, d, px=0.78, top=24)
 def make(n):
     a, b, header = PARTS[n - 1]; i0, i1 = int(round(a * FPS)), int(round(b * FPS)); N = i1 - i0; last = n == len(PARTS)
     out = f"{OUT}/pl-part{n}.mp4"; tmpv = f"{OUT}/.pl-part{n}.video.mp4"
@@ -92,6 +106,7 @@ def make(n):
         im = cv2.resize(fr[wy[k]:wy[k] + CH, wx[k]:wx[k] + CW], (W, H), interpolation=cv2.INTER_LANCZOS4)
         img = Image.fromarray(im).convert("RGBA")
         img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, last))
+        bubble(img, i, wx[k], wy[k])
         if k < 6: img = Image.blend(Image.new("RGBA", (W, H), (0, 0, 0, 255)), img, (k + 1) / 7)   # tiny fade from black
         enc.stdin.write(img.convert("RGB").tobytes())
     enc.stdin.close(); enc.wait(); src.wait()
@@ -116,7 +131,7 @@ def still(t, n):
     fr = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
     fr = np.frombuffer(fr, np.uint8).reshape(H4, W4, 3); i0 = int(a * FPS); wx, wy = window(i0, int(b * FPS)); x0, y0 = wx[i - i0], wy[i - i0]
     img = Image.fromarray(cv2.resize(fr[y0:y0 + CH, x0:x0 + CW], (W, H), interpolation=cv2.INTER_LANCZOS4)).convert("RGBA")
-    img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, n == len(PARTS))); return img.convert("RGB")
+    img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, n == len(PARTS))); bubble(img, i, x0, y0); return img.convert("RGB")
 if __name__ == "__main__" and sys.argv[1:2] == ["still"]:
     os.makedirs(f"{OUT}/stills", exist_ok=True)
     for tt in sys.argv[2:]:
