@@ -1,0 +1,116 @@
+"""Vertical shorts (1080x1920, 9:16) cut from the PL long film at its chapter breaks.
+The picture is a 9:16 window of the finished 4K film that follows the figure (exp2 figMid, smoothed); while a 16:9 copy card is up the
+window tilts down below the band where it is drawn; the words, the NEXT SHRINK badge, a series header and (on the last part) the end card are drawn again
+for the vertical frame, from the same COPY list as the film. Audio is the film's own mix for that stretch, faded and set to -15 LUFS.
+Usage: python shorts.py [PART ...]   (default: all)  ->  ../shorts/pl-partN.mp4"""
+import json, os, subprocess, sys
+import numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFilter
+HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE)
+import comp
+SRC = "../previews/pl-long-4k.mp4"; OUT = "../shorts"; os.makedirs(OUT, exist_ok=True)
+FPS, W4, H4, W, H = 30, 3840, 2160, 1080, 1920
+BAND = int(0.25 * H4); CH = H4 - BAND; CW = int(round(CH * 9 / 16)) // 2 * 2     # 912 x 1620 window; it stays below BAND while a 16:9 card is up (cards reach 0.24 H)
+# parts: (in s, out s, header) at chapter breaks, each a complete beat with its payoff
+PARTS = [(0.0, 80.0, "Part 1 · The keys"), (80.0, 150.0, "Part 2 · Coin size"), (150.0, 245.0, "Part 3 · The ant"),
+         (245.0, 310.0, "Part 4 · One drop of water"), (310.0, 380.0, "Part 5 · A hair and a flake"),
+         (380.0, 470.0, "Part 6 · Smaller than a cell"), (470.0, 550.0, "Part 7 · The key")]
+HOOK = "Every 10 seconds, you shrink 8×"
+F = {}
+for fn in sorted(os.listdir("exp2/frames")):
+    for f in json.load(open(f"exp2/frames/{fn}")): F[f["i"]] = f
+def card(t):
+    """1 while a 16:9 copy card is on screen (with 0.6 s ramps either side), else 0."""
+    v = 0.0
+    for a, b, _ in comp.COPY:
+        u = min((t - (a - 0.7)) / 0.6, ((b + 0.7) - t) / 0.6); v = max(v, min(1.0, max(0.0, u)))
+    return v * v * (3 - 2 * v)
+def window(i0, i1):
+    """Window corner per frame (4K): centred on the figure when it is on screen, else the frame centre; smoothed over ~1.2 s,
+    no faster than a slow pan; kept below the card band while a card is up."""
+    xs, ys = [], []
+    for i in range(i0, i1):
+        f = F.get(min(i, max(F))); x, y = W4 / 2, H4 * 0.55
+        if f and f["figMid"][2] and 0 < f["figMid"][0] < 2560 and 0 < f["figMid"][1] < 1440: x, y = f["figMid"][0] * 1.5, f["figMid"][1] * 1.5
+        xs.append(x); ys.append(y)
+    k = np.exp(-0.5 * (np.arange(-54, 55) / 18) ** 2); k /= k.sum()
+    def smooth(v, lim):
+        s = np.convolve(np.pad(np.array(v), 54, mode="edge"), k, "valid")
+        for j in range(1, len(s)): s[j] = s[j - 1] + np.clip(s[j] - s[j - 1], -lim, lim)
+        return s
+    cx = np.clip(smooth(xs, 14), CW / 2, W4 - CW / 2)
+    y0 = np.clip(smooth(ys, 10) - CH * 0.48, 0, H4 - CH)
+    lo = np.array([BAND * card(i / FPS) for i in range(i0, i1)])
+    return (cx - CW / 2).round().astype(int), np.maximum(y0, lo).round().astype(int)
+def wrap(text, fnt, maxw, d):
+    out = []
+    for para in text.replace("\n", " ").split("  "):
+        line = ""
+        for w in para.split(" "):
+            t = (line + " " + w).strip()
+            if d.textlength(t, font=fnt) <= maxw or not line: line = t
+            else: out.append(line); line = w
+        out.append(line)
+    return "\n".join(out)
+_lay = {}
+def words(t, i, header, last):
+    """The vertical overlay for time t (cached by what is on screen)."""
+    f = F.get(min(i, max(F)), {}); cd = f.get("cd", {"state": "pause", "n": 10, "frac": 1})
+    act = [(a, b, s, comp.fade(t, a, b)) for a, b, s in comp.COPY if comp.fade(t, a, b) > 0]
+    key = (header, round(t * 30) if cd["state"] == "run" else cd["state"], tuple((s, round(al, 2)) for a, b, s, al in act))
+    if key in _lay: return _lay[key]
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    # series header (top), part name under it
+    comp.halo_text(lay, (W // 2, 92), HOOK, comp.font(46, 750), comp.CHALK, 1.0)
+    comp.halo_text(lay, (W // 2, 160), header, comp.font(34, 600), comp.MAGENTA, 1.0)
+    # badge, top left under the header (drawn at the film's proportions for a 1215-px-high frame)
+    bl = Image.new("RGBA", (W, H), (0, 0, 0, 0)); comp.badge(ImageDraw.Draw(bl), bl, cd, t, W, 1400); lay.alpha_composite(bl, (-60, 110))
+    for a, b, s, al in act:
+        comp.halo_text(lay, (W // 2, 440), wrap(s, comp.font(66, 700), W - 140, d), comp.font(66, 700), comp.CHALK, al)
+    if len(_lay) > 400: _lay.clear()
+    _lay[key] = lay; return lay
+def end_card(t):
+    a = min(1.0, (t - 540) / 0.6); lay = Image.new("RGBA", (W, H), (18, 19, 22, int(255 * a))); d = ImageDraw.Draw(lay)
+    y = 700
+    for s in comp.END_CARD:
+        txt = wrap(s, comp.font(52, 600), W - 160, d); comp.halo_text(lay, (W // 2, y), txt, comp.font(52, 600), comp.CHALK, a); y += 90 * (txt.count("\n") + 1) + 70
+    comp.halo_text(lay, (W // 2, y + 80), wrap("Possibility Lab · sources in the description", comp.font(38, 500), W - 160, d), comp.font(38, 500), comp.GRAPHITE, a)
+    return lay
+def make(n):
+    a, b, header = PARTS[n - 1]; i0, i1 = int(round(a * FPS)), int(round(b * FPS)); N = i1 - i0; last = n == len(PARTS)
+    out = f"{OUT}/pl-part{n}.mp4"; tmpv = f"{OUT}/.pl-part{n}.video.mp4"
+    src = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{a:.3f}", "-i", SRC, "-frames:v", str(N),
+                            "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", tmpv], stdin=subprocess.PIPE)
+    wx, wy = window(i0, i1); sz = W4 * H4 * 3
+    for k in range(N):
+        buf = src.stdout.read(sz)
+        if len(buf) < sz: raise SystemExit(f"short read at {k}")
+        i = i0 + k; t = i / FPS
+        fr = np.frombuffer(buf, np.uint8).reshape(H4, W4, 3)
+        im = cv2.resize(fr[wy[k]:wy[k] + CH, wx[k]:wx[k] + CW], (W, H), interpolation=cv2.INTER_LANCZOS4)
+        img = Image.fromarray(im).convert("RGBA")
+        img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, last))
+        if k < 6: img = Image.blend(Image.new("RGBA", (W, H), (0, 0, 0, 255)), img, (k + 1) / 7)   # tiny fade from black
+        enc.stdin.write(img.convert("RGB").tobytes())
+    enc.stdin.close(); enc.wait(); src.wait()
+    d = N / FPS
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmpv, "-ss", f"{a:.3f}", "-t", f"{d:.3f}", "-i", SRC, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                    "-af", f"afade=t=in:d=0.25,afade=t=out:st={d - 0.6:.3f}:d=0.6,loudnorm=I=-15:TP=-2:LRA=11,aresample=48000,alimiter=limit=0.75:level=false",
+                    "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-shortest", "-movflags", "+faststart", out], check=True)
+    os.remove(tmpv); print("made", out, f"{d:.1f}s", flush=True)
+def still(t, n):
+    """Preview one vertical frame at film time t (for checking framing and words)."""
+    a, b, header = PARTS[n - 1]; i = int(round(t * FPS))
+    fr = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+    fr = np.frombuffer(fr, np.uint8).reshape(H4, W4, 3); i0 = int(a * FPS); wx, wy = window(i0, int(b * FPS)); x0, y0 = wx[i - i0], wy[i - i0]
+    img = Image.fromarray(cv2.resize(fr[y0:y0 + CH, x0:x0 + CW], (W, H), interpolation=cv2.INTER_LANCZOS4)).convert("RGBA")
+    img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, n == len(PARTS))); return img.convert("RGB")
+if __name__ == "__main__" and sys.argv[1:2] == ["still"]:
+    os.makedirs(f"{OUT}/stills", exist_ok=True)
+    for tt in sys.argv[2:]:
+        t = float(tt); n = next(k + 1 for k, p in enumerate(PARTS) if p[0] <= t < p[1]); still(t, n).save(f"{OUT}/stills/pl_{t:.1f}.jpg", quality=88)
+    sys.exit(0)
+if __name__ == "__main__":
+    for n in (map(int, sys.argv[1:]) if len(sys.argv) > 1 else range(1, len(PARTS) + 1)): make(n)
