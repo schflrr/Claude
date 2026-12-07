@@ -15,7 +15,7 @@ Cover prompts (one per Short, ChatGPT/GPT Image, 1024×1536 with the reference s
 |---|---|---|---|
 | `pl-part1.mp4` (80 s) | Part 1 · The keys | PL-1 | `stills/pl_20.0.jpg` |
 | `pl-part2.mp4` (70 s) | Part 2 · Coin size | PL-2 | `stills/pl_100.0.jpg` |
-| `pl-part3.mp4` (95 s) — **not yet in the folder; follows in a second message** | Part 3 · The ant | PL-3 | `stills/pl_200.0.jpg` |
+| `pl-part3.mp4` (95 s) | Part 3 · The ant | PL-3 | `stills/pl_200.0.jpg` |
 | `pl-part4.mp4` (65 s) | Part 4 · One drop of water | PL-4 | `stills/pl_270.0.jpg` |
 | `pl-part5.mp4` (70 s) | Part 5 · A hair and a flake | PL-5 | `stills/pl_340.0.jpg` |
 | `pl-part6.mp4` (90 s) | Part 6 · Smaller than a cell | PL-6 | `stills/pl_420.0.jpg` |
