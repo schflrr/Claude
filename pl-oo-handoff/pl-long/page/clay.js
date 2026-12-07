@@ -132,7 +132,7 @@ export const createClay = (o = {}) => {
 
   const set = (p = {}) => {
     if (p.at) group.position.set(...p.at);
-    root.rotation.set(p.lean ?? 0, p.yaw ?? 0, p.tilt ?? 0);
+    root.rotation.set(p.lean ?? 0, p.yaw ?? 0, p.tilt ?? 0, p.ord || "XYZ");   // ord "YXZ": lean about the body's own side axis
     const hd = p.head || {}; head.rotation.set(hd.x ?? 0, hd.y ?? 0, hd.z ?? 0);
     const A = (a, v = {}, sg) => { a.sh.rotation.set(v.x ?? 0, v.y ?? 0, sg * (v.z ?? 0.42)); a.el.rotation.set(v.ex ?? 0.1, 0, -sg * (v.e ?? 0.16)); };
     A(armL, p.armL, -1); A(armR, p.armR, 1);

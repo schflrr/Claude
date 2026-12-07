@@ -223,18 +223,29 @@ const shoe = new THREE.Group(); scene.add(shoe);
   const rubber = new THREE.MeshStandardMaterial({ color: "#ebe7de", roughness: 0.7, bumpMap: noiseTex(256, 100, 160, 3000, [20, 20]), bumpScale: 1 });
   const s = new THREE.Mesh(sg, rubber); s.castShadow = s.receiveShadow = true; shoe.add(s);
   const canvas = tex(512, (c, n) => { c.fillStyle = "#808080"; c.fillRect(0, 0, n, n); for (let i = 0; i < n; i += 4) { c.fillStyle = "rgba(40,40,40,.5)"; c.fillRect(i, 0, 1.5, n); c.fillRect(0, i, n, 1.5); } }, { srgb: false, rep: [30, 30] });
-  const ug = new THREE.SphereGeometry(1, 96, 64), P = ug.attributes.position;
-  for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i);
-    y = Math.max(y, -0.15); const toe = sm(0.0, 0.85, x); y = y * (1 - 0.55 * toe) - 0.1 * toe; const heel = sm(-0.2, -0.9, x); y += 0.25 * heel * Math.max(0, y);
-    z *= (x > 0 ? 1.0 : 0.82); P.setXYZ(i, x * L * 0.47, (y + 0.15) * 0.068, z * 0.046); }
-  ug.computeVertexNormals(); ug.translate(0, 0.024, 0);
+  // upper (rebuilt): one smooth rounded shell, low over the toe and rising to the ankle, an elliptical cross-section whose lower half
+  // sinks into the sole; the collar, the opening, the laces and the tongue all sit on its real surface (no floating or buried parts)
+  const UX = L * 0.47, top = (x) => lerp(0.040, 0.102, sm(0.8, -0.5, x)), wid = (x) => 0.047 * (x > 0 ? 1 : 0.86);
+  const ug = new THREE.SphereGeometry(1, 128, 72), P = ug.attributes.position;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), r = Math.max(1e-4, Math.sqrt(Math.max(0, 1 - x * x))), yn = P.getY(i) / r, zn = P.getZ(i) / r;
+    const k = Math.pow(r, 0.45);   // blunt, rounded toe and heel instead of points
+    P.setXYZ(i, x * UX, 0.016 + (top(x) - 0.016) * (0.5 + 0.5 * yn * k), zn * wid(x) * k); }
+  ug.computeVertexNormals();
   const upper = new THREE.Mesh(ug, new THREE.MeshStandardMaterial({ color: "#3d424b", roughness: 0.9, bumpMap: canvas, bumpScale: 2 })); upper.castShadow = upper.receiveShadow = true; shoe.add(upper);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 12, 40), new THREE.MeshStandardMaterial({ color: "#2a2d33", roughness: 0.8 }));
-  collar.rotation.x = Math.PI / 2; collar.scale.set(1.25, 0.8, 1); collar.position.set(-0.062, 0.098, 0); shoe.add(collar);
+  upper.updateMatrixWorld(true); const rc = new THREE.Raycaster();
+  const surf = (x, z = 0) => { rc.set(V(x, 1, z), V(0, -1, 0)); const h = rc.intersectObject(upper, false)[0]; return h ? h.point.y : 0.05; };
+  const CX = -0.60 * UX, cy = surf(CX);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(1, 0.22, 16, 48), new THREE.MeshStandardMaterial({ color: "#2a2d33", roughness: 0.8 }));
+  collar.rotation.x = Math.PI / 2; collar.scale.set(0.034, 0.024, 0.026); collar.position.set(CX, cy - 0.002, 0); collar.castShadow = collar.receiveShadow = true; shoe.add(collar);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshStandardMaterial({ color: "#15161a", roughness: 1 }));
+  hole.rotation.x = -Math.PI / 2; hole.scale.set(0.031, 0.022, 1); hole.position.set(CX, cy - 0.0015, 0); shoe.add(hole);
   const lace = new THREE.MeshStandardMaterial({ color: "#f1eee7", roughness: 0.7 });
-  for (let i = 0; i < 5; i++) { const x = -0.03 + i * 0.019, y = 0.024 + 0.068 * (1 - 0.55 * sm(0, 0.85, x / (L * 0.47))) * 0.95 + 0.004 - i * 0.002;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.003, 0.05), lace); b.position.set(x, y, 0); b.rotation.z = -0.25 - i * 0.05; b.castShadow = true; shoe.add(b); }
-  const tab = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.03, 0.022), new THREE.MeshStandardMaterial({ color: "#d65bea", roughness: 0.7 })); tab.position.set(-0.128, 0.07, 0); shoe.add(tab);
+  for (let i = 0; i < 5; i++) { const x = CX + 0.040 + i * 0.016, y0 = surf(x - 0.003), y1 = surf(x + 0.003), w = 2 * wid(x / UX) * 0.55;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.0022, w), lace); b.position.set(x, (y0 + y1) / 2 + 0.0011, 0); b.rotation.z = Math.atan2(y1 - y0, 0.006); b.castShadow = true; shoe.add(b); }
+  const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.022, 0.024), new THREE.MeshStandardMaterial({ color: "#d65bea", roughness: 0.7 }));
+  tongue.position.set(CX + 0.030, cy + 0.006, 0); tongue.rotation.z = 0.55; tongue.castShadow = true; shoe.add(tongue);
+  const tab = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.026, 0.018), new THREE.MeshStandardMaterial({ color: "#d65bea", roughness: 0.7 }));
+  tab.position.set(-UX - 0.001, surf(-UX * 0.97) - 0.004, 0); tab.rotation.z = -0.15; tab.castShadow = true; shoe.add(tab);
   shoe.position.set(0.185, PILE_TOP - 0.0006, -0.058); shoe.rotation.y = Math.PI - 0.08;
 }
 
@@ -563,19 +574,33 @@ S[14] = (t, Hh) => { const ap = ANT_PATH(t), a0 = ANT_PATH(t - 0.05), a1 = ANT_P
   const yaw = lerp(Math.PI / 2 + 0.3, Math.atan2(al.x - CRUMB_TOP.x, al.z - CRUMB_TOP.z), see), back = sm(187.0, 188.0, t) * (1 - sm(190.5, 192.0, t));
   placeV(Hh, CRUMB_TOP, yaw, { ...STAND, lean: -0.18 * back, head: { x: 0.25 * see - 0.1 * back }, armL: { z: 0.42 + 0.3 * back }, armR: { z: 0.42 + 0.3 * back } });
   const mid = V(CRUMB.x + 0.0016, 0.0068, CRUMB.z + 0.0026); shotCam(V(mid.x + 0.0125, mid.y + 0.0035, mid.z + 0.0125), mid, 40, 0.012); };
-S[15] = (t, Hh) => { ant.visible = false; const u = ease((t - 205.5) / 12); const q = VL(CRUMB_TOP, CRUMB_LEDGE, u), p = onCrumbFeet(q.x, q.z, 0.2 * Hh);
-  placeV(Hh, p, Math.PI / 2, u < 1 ? walkPose((t - 205.5) * 8, 0.35 * (1 - sm(216.5, 217.5, t))) : { ...STAND, head: { x: 0.45 } });
+S[15] = (t, Hh) => { ant.visible = false; const u = ease((t - 205.5) / 12); const q = VL(CRUMB_TOP, CRUMB_LEDGE, u);
+  // feet on the crumb (mean of the ground under the soles, not the highest point, so it never floats over the slope); facing the way it walks;
+  // the stride follows the distance actually covered, so the feet never slide or tread in place
+  const r = 0.12 * Hh, p = V(q.x, (crumbY(q.x, q.z) * 2 + crumbY(q.x + r, q.z) + crumbY(q.x - r, q.z) + crumbY(q.x, q.z + r) + crumbY(q.x, q.z - r)) / 6, q.z);
+  const L = CRUMB_TOP.distanceTo(CRUMB_LEDGE), ph = 2 * Math.PI * (u * L) / (2 * STEP(Hh, 0.35));
+  const go = Math.atan2(CRUMB_LEDGE.x - CRUMB_TOP.x, CRUMB_LEDGE.z - CRUMB_TOP.z), turn = sm(216.6, 217.6, t);
+  const amp = 0.35 * sm(205.5, 206.4, t) * (1 - sm(216.4, 217.3, t)), down = sm(206, 207, t) * (1 - turn);
+  placeV(Hh, p, lerp(go, Math.PI / 2, turn), t < 217.6 ? { ...walkPose(ph, amp), lean: -0.10 * down, ord: "YXZ", head: { x: 0.2 * down + 0.45 * turn } } : { ...STAND, head: { x: 0.45 } });
   const fp = fig.group.position, tg = V(lerp(fp.x, SEAM_X, 0.35), lerp(fp.y + 0.0015, 0, 0.3), fp.z); shotCam(V(tg.x + 0.004, tg.y + 0.003, tg.z + 0.012), tg, 44, 0.012); };
 // 16. the slip (221.0) and a true-speed fall of about 6 mm (0.04 s) into the seam; sits up, stands, climbs the east wall
-const SEAM_LAND = V(SEAM_W0 + 0.0016, seamY, 0.0030), SEAM_E_LIP = V(SEAM_E0 + 0.0003, 0, 0.0028);
+const SEAM_LAND = V(SEAM_X - 0.0007, seamY, 0.0030)   /* the open channel between the bevelled tile sides is only x -0.0066..-0.0044: sit clear of the west tile */, SEAM_E_LIP = V(SEAM_E0 + 0.0003, 0, 0.0028);
 S[16] = (t, Hh) => {
   const LEDGE = onCrumbFeet(CRUMB_LEDGE.x, CRUMB_LEDGE.z, 0.2 * Hh);
   evAt("slip", 221.0); evAt("land", 221.65);
   if (t < 221.0) placeV(Hh, LEDGE, Math.PI / 2, { ...STAND, head: { x: 0.45 } });
-  else if (t < 221.35) { const u = (t - 221.0) / 0.35; placeV(Hh, LEDGE.clone().add(V(0.25 * Hh * u * u, 0, 0)), Math.PI / 2, { armL: { z: 0.42 + 1.0 * u, x: -0.6 * u }, armR: { z: 0.42 + 1.1 * u, x: -0.4 * u }, lean: -0.35 * u, legR: { x: -0.5 * u }, head: { x: 0.45 - 0.6 * u } }); }
+  else if (t < 221.35) { const u = (t - 221.0) / 0.35; placeV(Hh, LEDGE.clone().add(V(0.25 * Hh * u * u, 0, 0)), Math.PI / 2, { armL: { z: 0.42 + 1.0 * u, x: -0.6 * u }, armR: { z: 0.42 + 1.1 * u, x: -0.4 * u }, lean: -0.35 * u, legR: { x: -0.5 * u }, head: { x: 0.45 - 0.6 * u }, ord: "YXZ" }); }
   else if (t < 221.65) { const u = (t - 221.35) / 0.3, a = LEDGE.clone().add(V(0.25 * Hh, 0, 0));
-    const p = V(lerp(a.x, SEAM_LAND.x, u), lerp(a.y, seamY, u * u), lerp(a.z, SEAM_LAND.z, u)); placeV(Hh, p, Math.PI / 2, { armL: { z: 1.4, x: -0.6 }, armR: { z: 1.5, x: -0.4 }, lean: -0.35 - 0.5 * u, legL: { x: -0.6 * u, k: 0.4 * u }, legR: { x: -0.9 * u, k: 0.6 * u }, head: { x: -0.2 } }); }
-  else if (t < 224.6) { const sit = 1 - sm(222.4, 224.0, t); place(Hh, SEAM_LAND.x, seamY - 0.6 * Hh * sit * 0.4, SEAM_LAND.z, Math.PI / 2, { legL: { x: -1.5 * sit, k: 0.3 * sit }, legR: { x: -1.4 * sit, k: 0.2 * sit }, armL: { z: 0.6, x: 0.5 * sit }, armR: { z: 0.6, x: 0.5 * sit }, lean: -0.3 * sit }); }
+    const p = V(lerp(a.x, SEAM_LAND.x, u), lerp(a.y, seamY, u * u), lerp(a.z, SEAM_LAND.z, u)); placeV(Hh, p, Math.PI / 2, { armL: { z: 1.4, x: -0.6 }, armR: { z: 1.5, x: -0.4 }, lean: -0.35 - 0.25 * u, legL: { x: -0.6 * u, k: 0.4 * u }, legR: { x: -0.9 * u, k: 0.6 * u }, head: { x: -0.2 }, ord: "YXZ" }); }
+  else if (t < 224.6) {   // lands on its bottom, sits a beat (hips on the seam floor, legs out, hands behind), then gets up onto its feet
+    const k = sm(221.65, 221.95, t), up = sm(222.5, 223.9, t), sit = k * (1 - up), crouch = Math.sin(Math.PI * up);
+    const land = { armL: { z: 1.4, x: -0.6 }, armR: { z: 1.5, x: -0.4 }, lean: -0.6, legL: { x: -0.6, k: 0.4 }, legR: { x: -0.9, k: 0.6 }, head: { x: -0.2 } };
+    const seat = { legL: { x: -1.45, k: 0.25 }, legR: { x: -1.35, k: 0.15 }, armL: { z: 0.5, x: 0.5 }, armR: { z: 0.5, x: 0.45 }, lean: -0.15, head: { x: 0.1 } };
+    const kneel = { legL: { x: -1.3, k: 2.0 }, legR: { x: -0.5, k: 1.2 }, armL: { z: 0.5, x: -0.4 }, armR: { z: 0.5, x: -0.3 }, lean: 0.35, head: { x: 0.2 } };
+    let pose = k < 1 ? blendPose(land, seat, k) : blendPose(seat, STAND, up); if (up > 0 && up < 1) pose = blendPose(pose, kneel, crouch * 0.8);
+    const drop = 0.27 * Hh * sit + 0.2 * Hh * crouch * 0.8 * (1 - sit);   // hips 0.585 s above the soles: seated, they rest on the seam floor
+    place(Hh, SEAM_LAND.x, seamY - drop, SEAM_LAND.z, Math.PI / 2, { ...pose, ord: "YXZ" });
+    if (up > 0) { const low = Math.min(footWorld(1).y, footWorld(-1).y); fig.group.position.y += (seamY - low) * Math.min(1, up / 0.25); fig.group.updateMatrixWorld(true); } }   // getting up: the soles stay on the floor
   else { const w = walk(t, 224.6, SEAM_LAND, V(SEAM_E0 - 0.0006, seamY, 0.0029), Hh); const climb = ease((t - (w.end + 0.1)) / 1.8);
     if (!w.done || climb <= 0) placeV(Hh, w.p, w.yaw, w.pose);
     else placeV(Hh, VL(V(SEAM_E0 - 0.0006, seamY, 0.0029), SEAM_E_LIP, climb), Math.PI / 2, { armL: { x: -2.4 * (1 - climb), z: 0.2 }, armR: { x: -2.4 * (1 - climb), z: 0.2 }, legL: { x: -1.2 * Math.sin(climb * 3.14), k: 1.3 * Math.sin(climb * 3.14) }, lean: 0.3 * (1 - climb) }); }
@@ -700,6 +725,7 @@ const frameAt = (t) => {
   if (n < 22 || n > 25) flake.visible = n >= 26; if (n >= 26) { flake.scale.setScalar(1); flake.position.copy(FLAKE_REST.p); flake.rotation.set(-0.78, Math.PI / 2, 0, 'YXZ'); }
   keysAt(t); fig.group.visible = n !== 34;
   S[n](t, Hh);
+  if (window.DBG) { const f = fig.group.position, k = fig.group.scale.x * 1.75, D = window.DBG; aim(V(f.x + D[0] * k, f.y + D[1] * k, f.z + D[2] * k), V(f.x, f.y + 0.5 * k, f.z), 40); }   // preview-only debug camera
   if (!window.__NORENDER) renderer.render(scene, cam);
   const proj = (v) => { const p = v.clone().project(cam); return [(p.x * 0.5 + 0.5) * W, (-p.y * 0.5 + 0.5) * H, p.z < 1 ? 1 : 0]; };
   const fpos = fig.group.position.clone(), s = fig.group.scale.x;
@@ -708,5 +734,18 @@ const frameAt = (t) => {
     ph: PH, ev: EV, figVis: fig.group.visible, ant: ant.visible ? proj(ant.position) : null, antSpd: ant.visible ? ANT_SPD : 0 };
 };
 window.P = { frame: (i) => frameAt(i / FPS), at: (t) => frameAt(t) };
+window.Q = () => ({ top: CRUMB_TOP, ledge: CRUMB_LEDGE, h205: sizeAt(206), h221: sizeAt(222), land: SEAM_LAND, w0: SEAM_W0, e0: SEAM_E0 });   // preview-only debug
+window.SHOEVIS = (i0, i1, st) => { window.__NORENDER = true; const out = []; const bb = new THREE.Box3().setFromObject(shoe); const cs = [];
+  for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) cs.push(V(x, y, z));
+  for (let i = i0; i < i1; i += st) { frameAt(i / FPS); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, front = 0;
+    for (const c of cs) { const q = c.clone().applyMatrix4(cam.matrixWorldInverse); if (q.z < 0) front++; const p = c.clone().project(cam); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+    const a = front === 8 ? Math.max(0, Math.min(1, x1) - Math.max(-1, x0)) * Math.max(0, Math.min(1, y1) - Math.max(-1, y0)) / 4 : (front ? -1 : 0); out.push([i, +a.toFixed(4)]); }
+  window.__NORENDER = false; return out; };   // preview-only: fraction of the screen the shoe's box covers
+window.SHOEPIX = (i0, i1, st) => { const rt = new THREE.WebGLRenderTarget(192, 108), buf = new Uint8Array(192 * 108 * 4), b2 = new Uint8Array(192 * 108 * 4), out = [];
+  window.__NORENDER = true; const ow = W, oh = H;
+  for (let i = i0; i < i1; i += st) { frameAt(i / FPS); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.readRenderTargetPixels(rt, 0, 0, 192, 108, buf);
+    shoe.visible = false; renderer.render(scene, cam); renderer.readRenderTargetPixels(rt, 0, 0, 192, 108, b2); shoe.visible = true; renderer.setRenderTarget(null);
+    let n = 0; for (let k = 0; k < buf.length; k += 4) if (Math.abs(buf[k] - b2[k]) + Math.abs(buf[k + 1] - b2[k + 1]) + Math.abs(buf[k + 2] - b2[k + 2]) > 24) n++; out.push([i, n]); }
+  window.__NORENDER = false; return out; };   // preview-only: pixels that change when the shoe is hidden (occlusion and shadows included)
 window.READY = true;
 window.__S = { drop, ghost, scene, cam, fig, THREE, frameAt, keyWorld, CONTACT, TOOTH, MT, LAND, COIN, CRUMB, flake, hairMesh, HAIR_W, HAIR_E, HAIR_X, HAIR_R, crumbY, CRUMB_TOP };
