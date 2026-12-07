@@ -21,7 +21,7 @@ PARTS = [(0.0, 80.0, "Part 1 · As heavy as 4.3 million Suns"), (80.0, 170.0, "P
 HOOK = "Can you still turn back?"
 CAP_Y = 1400                                   # captions: above the app's own buttons and description
 CX = {"A": 0.42 * W}                           # per-shot window centre where the subject is off-centre (A: the pilot)
-FIT = {"C2": (1920, 2300), "H": (2150, 2700)}  # shots shown fitted: (centre x, width) in 4K
+FIT = {"C2": (1920, 2600), "H": (2150, 2700)}  # shots shown fitted: (centre x, width) in 4K
 f_hook, f_part, f_cap, f_chip, f_lab, f_cred, f_clk, f_clab = (comp.font(52, 600), comp.font(36, 500), comp.font(80, 560), comp.font(40, 500),
                                                                   comp.font(56, 560), comp.font(30, 400), comp.font(118, 500), comp.font(42, 500))
 
