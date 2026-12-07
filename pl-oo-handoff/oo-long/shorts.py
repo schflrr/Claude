@@ -173,22 +173,29 @@ def words(t, header):
     if len(_lay) > 300: _lay.clear()
     _lay[key] = lay; return lay
 
-def bubble(img, t, cx):
-    """The film's thought bubble (../bubbles.py OO) for the full-height window centred at cx."""
+def bubble_plan(i0, cxs):
+    """frame -> (text, local time, length, cx, cy, dots) for the film's thought bubbles inside this part (window centres cxs from frame i0)."""
+    out = {}; sc = VW / WW; n = len(cxs)
     for a, d, s, pts in bubbles.OO:
-        if a <= t <= a + d:
-            hx, hy = bubbles.head_at(pts, t); sc = VW / WW
-            bubbles.draw(img, ((hx - (int(round(cx - WW / 2)))) * sc, hy * sc), s, t - a, d, px=0.78, top=24)
-def render(i, header, cx):
-    img = Image.fromarray(picture(i, cx)).convert("RGBA"); img.alpha_composite(words(i / FPS, header)); bubble(img, i / FPS, cx); return img.convert("RGB")
+        fr = [i for i in range(int(round(a * FPS)), int(round((a + d) * FPS)) + 1) if i0 <= i < i0 + n]
+        if not fr: continue
+        hs = []
+        for i in fr:
+            hx, hy = bubbles.head_at(pts, i / FPS); hs.append(((hx - int(round(cxs[i - i0] - WW / 2))) * sc, hy * sc))
+        for i, (cx, cy, dots) in zip(fr, bubbles.track(hs, s, VW, VH, 0.78, 24)): out[i] = (s, i / FPS - a, d, cx, cy, dots)
+    return out
+def render(i, header, cx, P={}):
+    img = Image.fromarray(picture(i, cx)).convert("RGBA"); img.alpha_composite(words(i / FPS, header))
+    if i in P: s, u, d, bx, by, dots = P[i]; bubbles.draw(img, s, u, d, 0.78, bx, by, dots)
+    return img.convert("RGB")
 
 def make(n):
     a, b, header = PARTS[n - 1]; i0, i1 = int(round(a * FPS)), int(round(b * FPS)); N = i1 - i0
-    out = f"{OUT}/oo-part{n}.mp4"; tmpv = f"{OUT}/.oo-part{n}.video.mp4"; cx = track_x(i0, i1)
+    out = f"{OUT}/oo-part{n}.mp4"; tmpv = f"{OUT}/.oo-part{n}.video.mp4"; cx = track_x(i0, i1); P = bubble_plan(i0, cx)
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{VW}x{VH}", "-r", str(FPS), "-i", "-",
                             "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", tmpv], stdin=subprocess.PIPE)
     for k in range(N):
-        img = render(i0 + k, header, cx[k])
+        img = render(i0 + k, header, cx[k], P)
         if k < 6: img = Image.blend(Image.new("RGB", (VW, VH)), img, (k + 1) / 7)
         enc.stdin.write(img.tobytes())
         if k % 600 == 0: print(f"part {n} frame {k}/{N}", flush=True)
@@ -213,7 +220,7 @@ if __name__ == "__main__" and sys.argv[1:2] == ["still"]:
     for tt in sys.argv[2:]:
         t = float(tt); n = next(k + 1 for k, p in enumerate(PARTS) if p[0] <= t < p[1]); a, b, header = PARTS[n - 1]
         i0 = int(round(a * FPS)); i = int(round(t * FPS)); cx = track_x(i0, int(round(b * FPS)))
-        render(i, header, cx[i - i0]).save(f"{OUT}/stills/oo_{t:.1f}.jpg", quality=88)
+        render(i, header, cx[i - i0], bubble_plan(i0, cx)).save(f"{OUT}/stills/oo_{t:.1f}.jpg", quality=88)
     sys.exit(0)
 if __name__ == "__main__":
     for n in (map(int, sys.argv[1:]) if len(sys.argv) > 1 else range(1, len(PARTS) + 1)): make(n)

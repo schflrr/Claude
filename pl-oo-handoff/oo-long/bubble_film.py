@@ -9,7 +9,8 @@ W, H, FPS = 3840, 2160, 30
 if __name__ == "__main__":
     B = {}
     for k, (a, d, s, pts) in enumerate(bubbles.OO):
-        for i in range(int(round(a * FPS)), int(round((a + d) * FPS)) + 1): B[i] = (k, i / FPS - a, bubbles.head_at(pts, i / FPS))
+        fr = list(range(int(round(a * FPS)), int(round((a + d) * FPS)) + 1))
+        for i, (cx, cy, dots) in zip(fr, bubbles.track([bubbles.head_at(pts, i / FPS) for i in fr], s, W, H, 1.0, 300)): B[i] = (k, i / FPS - a, cx, cy, dots)
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", SRC, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                             "-c:v", "libx264", "-preset", "medium", "-b:v", "5000k", "-maxrate", "7500k", "-bufsize", "10000k", "-pix_fmt", "yuv420p", TMP],
@@ -19,8 +20,8 @@ if __name__ == "__main__":
         buf = dec.stdout.read(W * H * 3)
         if len(buf) < W * H * 3: break
         if n in B:
-            k, u, hd = B[n]; a, d, s, _ = bubbles.OO[k]
-            lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); bubbles.draw(lay, hd, s, u, d, top=300)
+            k, u, cx, cy, dots = B[n]; a, d, s, _ = bubbles.OO[k]
+            lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); bubbles.draw(lay, s, u, d, 1.0, cx, cy, dots)
             bb = lay.getbbox()
             if bb:
                 fr = np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy(); x0, y0, x1, y1 = bb

@@ -24,8 +24,15 @@ def heads():
         sm = np.stack([np.convolve(np.pad(P[:, c], 7, mode="edge"), ker, "valid") for c in range(2)], 1)
         for j, i in enumerate(range(i0, i1 + 1)): out[i] = (k, (i - i0) / FPS, tuple(sm[j]))
     return out
+def plan():
+    """frame -> (bubble index, local time, cx, cy, dots) in the 4K film."""
+    B = heads(); out = {}
+    for k in range(len(bubbles.PL)):
+        fr = sorted(i for i in B if B[i][0] == k); a, d, s = bubbles.PL[k]
+        for i, (cx, cy, dots) in zip(fr, bubbles.track([B[i][2] for i in fr], s, W, H, 1.0, 300)): out[i] = (k, B[i][1], cx, cy, dots)
+    return out
 if __name__ == "__main__":
-    B = heads(); N = int(float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", SRC])) * FPS + 0.5)
+    B = plan(); N = int(float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", SRC])) * FPS + 0.5)
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", SRC, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                             "-c:v", "libx264", "-preset", "medium", "-b:v", "5000k", "-maxrate", "7500k", "-bufsize", "10000k", "-pix_fmt", "yuv420p", TMP],
@@ -35,8 +42,8 @@ if __name__ == "__main__":
         buf = dec.stdout.read(W * H * 3)
         if len(buf) < W * H * 3: break
         if n in B:
-            k, u, hd = B[n]; a, d, s = bubbles.PL[k]
-            lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); bubbles.draw(lay, hd, s, u, d, top=300)
+            k, u, cx, cy, dots = B[n]; a, d, s = bubbles.PL[k]
+            lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); bubbles.draw(lay, s, u, d, 1.0, cx, cy, dots)
             bb = lay.getbbox()
             if bb:
                 fr = np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy(); x0, y0, x1, y1 = bb

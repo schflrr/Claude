@@ -27,7 +27,7 @@ def card(t):
     for a, b, _ in comp.COPY:
         u = min((t - (a - 0.7)) / 0.6, ((b + 0.7) - t) / 0.6); v = max(v, min(1.0, max(0.0, u)))
     return v * v * (3 - 2 * v)
-ROOM = 470
+ROOM = 470; SIDE = 300
 def window(i0, i1):
     """Window corner per frame (4K): centred on the figure when it is on screen, else the frame centre; smoothed over ~1.2 s,
     no faster than a slow pan; kept below the card band while a card is up."""
@@ -50,6 +50,14 @@ def window(i0, i1):
         need = np.array([need[max(0, j - 20):j + 21].max() for j in range(len(need))])
         need = np.convolve(np.pad(need, 15, mode="edge"), np.ones(31) / 31, "valid")
     y0 = np.maximum(y0 - need, 0)
+    # ... and keep the head well inside the window sideways while it is up
+    x0 = cx - CW / 2
+    side = np.array([(min(0.0, (BH[i][2][0] - x0[i - i0]) - SIDE) + max(0.0, (BH[i][2][0] - x0[i - i0]) - (CW - SIDE))) if i in BH else 0.0
+                     for i in range(i0, i1)])
+    if side.any():
+        side = np.array([max(side[max(0, j - 20):j + 21], key=abs) for j in range(len(side))])
+        side = np.convolve(np.pad(side, 15, mode="edge"), np.ones(31) / 31, "valid")
+        cx = np.clip(cx + side, CW / 2, W4 - CW / 2)
     return (cx - CW / 2).round().astype(int), np.maximum(y0, lo).round().astype(int)
 def wrap(text, fnt, maxw, d):
     out = []
@@ -85,11 +93,17 @@ def end_card(t):
         txt = wrap(s, comp.font(52, 600), W - 160, d); comp.halo_text(lay, (W // 2, y), txt, comp.font(52, 600), comp.CHALK, a); y += 90 * (txt.count("\n") + 1) + 70
     comp.halo_text(lay, (W // 2, y + 80), wrap("Possibility Lab · sources in the description", comp.font(38, 500), W - 160, d), comp.font(38, 500), comp.GRAPHITE, a)
     return lay
-def bubble(img, i, x0, y0):
-    """The film's thought bubble at frame i, drawn for the vertical frame (window corner x0, y0 in 4K)."""
-    if i not in BH: return
-    k, u, (hx, hy) = BH[i]; a, d, s = bubbles.PL[k]; sc = W / CW
-    bubbles.draw(img, ((hx - x0) * sc, (hy - y0) * sc), s, u, d, px=0.78, top=24)
+def bubble_plan(i0, wx, wy):
+    """frame -> (text, local time, length, cx, cy, dots) for the film's thought bubbles inside this part, in vertical-frame pixels."""
+    out = {}; sc = W / CW; n = len(wx)
+    for k, (a, d, s) in enumerate(bubbles.PL):
+        fr = [i for i in sorted(BH) if BH[i][0] == k and i0 <= i < i0 + n]
+        if not fr: continue
+        hs = [((BH[i][2][0] - wx[i - i0]) * sc, (BH[i][2][1] - wy[i - i0]) * sc) for i in fr]
+        for i, (cx, cy, dots) in zip(fr, bubbles.track(hs, s, W, H, 0.78, 24)): out[i] = (s, BH[i][1], d, cx, cy, dots)
+    return out
+def bubble(img, i, P):
+    if i in P: s, u, d, cx, cy, dots = P[i]; bubbles.draw(img, s, u, d, 0.78, cx, cy, dots)
 def make(n):
     a, b, header = PARTS[n - 1]; i0, i1 = int(round(a * FPS)), int(round(b * FPS)); N = i1 - i0; last = n == len(PARTS)
     out = f"{OUT}/pl-part{n}.mp4"; tmpv = f"{OUT}/.pl-part{n}.video.mp4"
@@ -97,7 +111,7 @@ def make(n):
                             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                             "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", tmpv], stdin=subprocess.PIPE)
-    wx, wy = window(i0, i1); sz = W4 * H4 * 3
+    wx, wy = window(i0, i1); sz = W4 * H4 * 3; P = bubble_plan(i0, wx, wy)
     for k in range(N):
         buf = src.stdout.read(sz)
         if len(buf) < sz: raise SystemExit(f"short read at {k}")
@@ -106,7 +120,7 @@ def make(n):
         im = cv2.resize(fr[wy[k]:wy[k] + CH, wx[k]:wx[k] + CW], (W, H), interpolation=cv2.INTER_LANCZOS4)
         img = Image.fromarray(im).convert("RGBA")
         img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, last))
-        bubble(img, i, wx[k], wy[k])
+        bubble(img, i, P)
         if k < 6: img = Image.blend(Image.new("RGBA", (W, H), (0, 0, 0, 255)), img, (k + 1) / 7)   # tiny fade from black
         enc.stdin.write(img.convert("RGB").tobytes())
     enc.stdin.close(); enc.wait(); src.wait()
@@ -129,9 +143,9 @@ def still(t, n):
     """Preview one vertical frame at film time t (for checking framing and words)."""
     a, b, header = PARTS[n - 1]; i = int(round(t * FPS))
     fr = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
-    fr = np.frombuffer(fr, np.uint8).reshape(H4, W4, 3); i0 = int(a * FPS); wx, wy = window(i0, int(b * FPS)); x0, y0 = wx[i - i0], wy[i - i0]
+    fr = np.frombuffer(fr, np.uint8).reshape(H4, W4, 3); i0 = int(a * FPS); wx, wy = window(i0, int(b * FPS)); x0, y0 = wx[i - i0], wy[i - i0]; P = bubble_plan(i0, wx, wy)
     img = Image.fromarray(cv2.resize(fr[y0:y0 + CH, x0:x0 + CW], (W, H), interpolation=cv2.INTER_LANCZOS4)).convert("RGBA")
-    img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, n == len(PARTS))); bubble(img, i, x0, y0); return img.convert("RGB")
+    img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, n == len(PARTS))); bubble(img, i, P); return img.convert("RGB")
 if __name__ == "__main__" and sys.argv[1:2] == ["still"]:
     os.makedirs(f"{OUT}/stills", exist_ok=True)
     for tt in sys.argv[2:]:

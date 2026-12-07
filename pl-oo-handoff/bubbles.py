@@ -1,7 +1,7 @@
 """Thought bubbles (💭) for the PL and OO films and their Shorts: a white cloud with three trailing dots that pops up next to the
 figure's head in a quiet moment (no caption on screen) and says something random.
-draw(lay, head, text, u, dur, px)  draws one bubble on an RGBA PIL layer: head = (x, y) of the top of the figure's head in that layer,
-u = seconds since the bubble started, dur = its length, px = scale (1.0 = sized for a 3840x2160 frame)."""
+track(heads, text, W, H, px, top) plans one bubble over its frames (heads = top of the figure's head per frame, in that frame's pixels;
+px = scale, 1.0 = sized for a 3840x2160 frame); draw(lay, text, u, dur, px, cx, cy, dots) draws one frame of it on an RGBA PIL layer."""
 import os, math
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,7 +16,7 @@ PL = [
     (101.0, 4.0, "a coin is now\nmy whole net worth"),
     (116.5, 4.2, "this shoe smells\nlike 2019"),
     (139.0, 4.0, "5 second rule\nabout to go crazy"),
-    (147.5, 4.0, "I could live off\nthis crumb till 2031"),
+    (145.0, 4.0, "I could live off\nthis crumb till 2031"),
     (174.0, 4.2, "not climbing that,\nI have a sprained ego"),
     (196.0, 4.2, "why is he staring…\nare we dating now"),
     (208.5, 4.0, "don't tell my mom\nI'm friends with an ant"),
@@ -32,7 +32,7 @@ PL = [
     (406.0, 4.0, "never washed my hands.\nthis is karma"),
     (427.5, 4.2, "if I sneeze rn I become\na weather event"),
     (452.0, 4.2, "I can hear colors now"),
-    (466.0, 4.2, "Siri, how tall am I"),
+    (464.5, 4.2, "Siri, how tall am I"),
     (482.0, 4.4, "mom come pick me up\nI'm scared"),
     (509.0, 4.6, "walked all this way\nfor a key I can't lift.\nsounds like my 20s"),
 ]
@@ -42,7 +42,7 @@ OO = [   # head: [(t, x, y), ...] the top of the pilot's helmet, linear in betwe
     (299.0, 4.6, "my car insurance does\nNOT cover this", [(299.0, 1890, 1175), (300.0, 1884, 1180), (304.0, 1856, 1210)]),
     (340.6, 4.4, "if this is a simulation\nI want a refund", [(340.6, 1534, 1320), (345.0, 1530, 1335)]),
     (354.0, 4.6, "tell my mom\nI was cool", [(354.0, 1520, 1405), (358.6, 1520, 1415)]),
-    (433.4, 3.4, "read receipts: off", [(433.4, 1000, 2140)]),
+    (433.4, 3.4, "read receipts: off", [(433.4, 1560, 2140)]),
 ]
 def head_at(pts, t):
     if t <= pts[0][0]: return pts[0][1:]
@@ -99,21 +99,75 @@ def dot(lay, c, r, al):
     im = im.filter(ImageFilter.GaussianBlur(4))
     ImageDraw.Draw(im).ellipse((s / 2 - r, s / 2 - r, s / 2 + r, s / 2 + r), fill=PAPER + (int(255 * al),))
     lay.alpha_composite(im, (int(c[0] - s / 2), int(c[1] - s / 2)))
-def draw(lay, head, text, u, dur, px=1.0, top=0.0, side=None):
-    """Bubble for local time u (s) of a bubble lasting dur s, next to head=(x, y). It goes up and to the right of the head, or to the left
-    near the right edge; it stays inside the layer and below y=top (to keep clear of a badge or header)."""
+def natural_side(W, head, bw, px):
+    return 1 if head[0] + 120 * px + bw < W - 30 * px else -1
+def cloud_at(W, H, head, bw, bh, px, top, sx):
+    """Cloud centre: up and to the sx side of the head; inside the frame, below y=top, never over the head."""
+    hx, hy = head
+    lo_x, hi_x = bw / 2 + 30 * px, W - bw / 2 - 30 * px
+    cx = min(max(hx + sx * (190 * px + bw * 0.42), lo_x), hi_x)
+    cy = min(max(hy - 230 * px - bh / 2, top + bh / 2 + 20 * px), H - bh / 2 - 20 * px)
+    hr = 70 * px
+    if cy + bh / 2 > hy - hr and abs(cx - hx) < bw / 2 + hr:          # pushed down onto the head by the top edge
+        for sgn in (sx, -sx):
+            nx = hx + sgn * (bw / 2 + hr + 40 * px)
+            if lo_x <= nx <= hi_x: return nx, cy
+        cy = min(hy + hr + bh / 2 + 120 * px, H - bh / 2 - 20 * px)    # no room either side: below the head
+    return cx, cy
+def dots_to(head, cx, cy, bw, bh, px):
+    """Three dots in a straight line from just off the head to the cloud's edge (centres and radii); none if the cloud touches the head."""
+    hx, hy = head
+    sxp, syp = hx + (12 if cx >= hx else -12) * px, hy + (-14 if cy < hy else 14) * px
+    ix, iy = bw / 2 - bh * 0.22, bh / 2 - bh * 0.22
+    ex, ey = min(max(sxp, cx - ix), cx + ix), min(max(syp, cy - iy), cy + iy)
+    dx, dy = ex - sxp, ey - syp; L = math.hypot(dx, dy)
+    if L < 1: return []
+    ux, uy = dx / L, dy / L
+    # walk back from the end point to where the line leaves the cloud body
+    t_edge = min((bw / 2 - abs(ex - cx)) / abs(ux) if abs(ux) > 1e-6 else 1e9, (bh / 2 - abs(ey - cy)) / abs(uy) if abs(uy) > 1e-6 else 1e9)
+    t_edge = max(0.0, t_edge - 8 * px)
+    free = L - t_edge
+    if free < 30 * px: return []
+    return [(sxp + ux * f * free, syp + uy * f * free, min(r * px, free * 0.16)) for f, r in ((0.16, 12), (0.47, 19), (0.80, 27))]
+def track(heads, text, W, H, px=1.0, top=0.0):
+    """Per-frame (cx, cy, dots) for one bubble, heads = head (x, y) per frame. The side is chosen once for the whole bubble and the
+    cloud's path is smoothed, so it never jumps; the dots are then laid from each frame's head to the (smoothed) cloud."""
+    img, m, bw, bh = cloud(text, px)
+    sides = [natural_side(W, h, bw, px) for h in heads]; sx = 1 if sides.count(1) >= sides.count(-1) else -1
+    C = [cloud_at(W, H, h, bw, bh, px, top, sx) for h in heads]
+    n = len(C); hr = 60 * px
+    def smooth(v, sig=6.0):
+        o = []
+        for j in range(n):
+            ws = [(math.exp(-0.5 * ((k - j) / sig) ** 2), v[k]) for k in range(max(0, j - 18), min(n, j + 19))]
+            o.append(sum(w * x for w, x in ws) / sum(w for w, _ in ws))
+        return o
+    X, Y = smooth([c[0] for c in C]), smooth([c[1] for c in C])
+    # smoothing lags a fast-moving head: where the cloud would then cover it, slide the cloud sideways (away from the head) just enough,
+    # with that shift itself eased in and out so nothing jumps
+    for _ in range(3):
+        need = []
+        for j in range(n):
+            hx, hy = heads[j]
+            if Y[j] + bh / 2 > hy - hr and Y[j] - bh / 2 < hy + hr and abs(X[j] - hx) < bw / 2 + hr:
+                sgn = 1 if X[j] >= hx else -1; need.append(sgn * (bw / 2 + hr + 20 * px - abs(X[j] - hx)))
+            else: need.append(0.0)
+        if not any(need): break
+        env = []
+        for j in range(n):
+            w = need[max(0, j - 12):j + 13]; env.append(max(w, key=abs))
+        env = smooth(env, 4.0)
+        X = [min(max(x + e * 1.15, bw / 2 + 30 * px), W - bw / 2 - 30 * px) for x, e in zip(X, env)]
+    return [(X[j], Y[j], dots_to(heads[j], X[j], Y[j], bw, bh, px)) for j in range(n)]
+def draw(lay, text, u, dur, px, cx, cy, dots):
+    """One frame of a bubble (local time u of dur): the dots pop one after the other, then the cloud; all fade out at the end."""
     if u < 0 or u > dur: return
-    W, H = lay.size; img, m, bw, bh = cloud(text, px)
+    img, m, bw, bh = cloud(text, px)
     out = min(1.0, (dur - u) / 0.28); al = out * out
-    sx = side if side else (1 if head[0] + 120 * px + bw < W - 30 * px else -1)
-    # three dots, popping one after the other, then the cloud
-    for j, (dd, r) in enumerate(((70, 13), (130, 21), (205, 30))):
-        k = back((u - 0.05 * j) / 0.16)
-        dot(lay, (head[0] + sx * dd * 0.55 * px, head[1] - dd * px), r * px * k, al)
+    for j, (x, y, r) in enumerate(dots):
+        dot(lay, (x, y), r * back((u - 0.05 * j) / 0.16), al)
     k = back((u - 0.16) / 0.26)
     if k <= 0.02: return
-    cx = head[0] + sx * (190 * px + bw * 0.42); cy = head[1] - 230 * px - bh / 2
-    cx = min(max(cx, bw / 2 + 30 * px), W - bw / 2 - 30 * px); cy = min(max(cy, top + bh / 2 + 20 * px), H - bh / 2 - 20 * px)
     im = img
     if abs(k - 1) > 0.01:
         im = img.resize((max(1, int(img.width * k)), max(1, int(img.height * k))), Image.BILINEAR)
