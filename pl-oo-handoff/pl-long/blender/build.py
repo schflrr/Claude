@@ -271,10 +271,32 @@ if os.environ.get("CHECK"):   # report frames whose camera sits inside a mesh (f
             if hit and nor.dot(d) > 0: bad.append(ob.name)
         print("check", i, F[i]["shot"], len(bad), ",".join(sorted(set(bad))), flush=True)
     sys.exit(0)
+OLDF = {}
+if os.environ.get("BORDER_OLD"):   # patch render: only the box around the new figure and the old one (same camera), for compositing into the finished frame
+    from bpy_extras.object_utils import world_to_camera_view
+    for b in sorted({j // BL for j in want}):
+        for fr in json.load(open(f"{os.environ['BORDER_OLD']}/frames/B{b:03d}.json")): OLDF[fr["i"]] = fr
+def set_border(i):
+    bpy.context.view_layer.update(); xs, ys = [], []
+    for k, o in objs.items():
+        if not k.startswith("fig") or o.hide_render: continue
+        for c in o.bound_box:
+            v = world_to_camera_view(sc, cam, o.matrix_world @ Vector(c))
+            if v.z > 0: xs.append(v.x); ys.append(v.y)
+    f = OLDF[i]
+    for key in ("figTop", "figMid", "figFoot"):
+        x, y = f[key][0] / W0, 1 - f[key][1] / H0; xs.append(x); ys.append(y)
+    h = max(ys) - min(ys); pad = max(0.03, 0.4 * h)
+    sc.render.use_border = True; sc.render.use_crop_to_border = False
+    sc.render.border_min_x, sc.render.border_max_x = max(0, min(xs) - pad), min(1, max(xs) + pad)
+    sc.render.border_min_y, sc.render.border_max_y = max(0, min(ys) - pad), min(1, max(ys) + pad)
+    print("border", i, [round(v, 3) for v in (sc.render.border_min_x, sc.render.border_min_y, sc.render.border_max_x, sc.render.border_max_y)], flush=True)
 for i in want:
     if i >= 16200: continue   # the end card (540 s on) is drawn in the finish, not rendered
     p = f"{OUT}/{i:05d}.png"
     if os.path.exists(p) and os.path.getsize(p) > 0: continue
     cut = any(j in F and F[j]["shot"] != F[i]["shot"] for j in (i - 1, i + 1))   # no motion blur across a cut (it smeared the frame either side)
     sc.render.use_motion_blur = not cut
-    t = time.time(); sc.frame_set(i + 1); per_frame(i); focus(i); sc.render.filepath = p; bpy.ops.render.render(write_still=True); print("frame", i, round(time.time() - t, 1), "s", flush=True)
+    t = time.time(); sc.frame_set(i + 1); per_frame(i); focus(i)
+    if os.environ.get("BORDER_OLD"): set_border(i)
+    sc.render.filepath = p; bpy.ops.render.render(write_still=True); print("frame", i, round(time.time() - t, 1), "s", flush=True)

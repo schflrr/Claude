@@ -578,20 +578,21 @@ S[15] = (t, Hh) => { ant.visible = false; const u = ease((t - 205.5) / 12); cons
   // feet on the crumb (mean of the ground under the soles, not the highest point, so it never floats over the slope); facing the way it walks;
   // the stride follows the distance actually covered, so the feet never slide or tread in place
   const r = 0.12 * Hh, p = V(q.x, (crumbY(q.x, q.z) * 2 + crumbY(q.x + r, q.z) + crumbY(q.x - r, q.z) + crumbY(q.x, q.z + r) + crumbY(q.x, q.z - r)) / 6, q.z);
+  p.y = lerp(p.y, onCrumbFeet(q.x, q.z, 0.2 * Hh).y, sm(216.0, 217.6, t));
   const L = CRUMB_TOP.distanceTo(CRUMB_LEDGE), ph = 2 * Math.PI * (u * L) / (2 * STEP(Hh, 0.35));
   const go = Math.atan2(CRUMB_LEDGE.x - CRUMB_TOP.x, CRUMB_LEDGE.z - CRUMB_TOP.z), turn = sm(216.6, 217.6, t);
   const amp = 0.35 * sm(205.5, 206.4, t) * (1 - sm(216.4, 217.3, t)), down = sm(206, 207, t) * (1 - turn);
   placeV(Hh, p, lerp(go, Math.PI / 2, turn), t < 217.6 ? { ...walkPose(ph, amp), lean: -0.10 * down, ord: "YXZ", head: { x: 0.2 * down + 0.45 * turn } } : { ...STAND, head: { x: 0.45 } });
   const fp = fig.group.position, tg = V(lerp(fp.x, SEAM_X, 0.35), lerp(fp.y + 0.0015, 0, 0.3), fp.z); shotCam(V(tg.x + 0.004, tg.y + 0.003, tg.z + 0.012), tg, 44, 0.012); };
 // 16. the slip (221.0) and a true-speed fall of about 6 mm (0.04 s) into the seam; sits up, stands, climbs the east wall
-const SEAM_LAND = V(SEAM_X - 0.0007, seamY, 0.0030)   /* the open channel between the bevelled tile sides is only x -0.0066..-0.0044: sit clear of the west tile */, SEAM_E_LIP = V(SEAM_E0 + 0.0003, 0, 0.0028);
+const SEAM_LAND = V(SEAM_W0 + 0.0016, seamY, 0.0030), SEAM_SIT = V(SEAM_X - 0.0007, seamY, 0.0030)   /* the open channel between the bevelled tile sides is only x -0.0066..-0.0044: land and sit clear of the west tile, stand up back at SEAM_LAND */, SEAM_E_LIP = V(SEAM_E0 + 0.0003, 0, 0.0028);
 S[16] = (t, Hh) => {
   const LEDGE = onCrumbFeet(CRUMB_LEDGE.x, CRUMB_LEDGE.z, 0.2 * Hh);
   evAt("slip", 221.0); evAt("land", 221.65);
   if (t < 221.0) placeV(Hh, LEDGE, Math.PI / 2, { ...STAND, head: { x: 0.45 } });
   else if (t < 221.35) { const u = (t - 221.0) / 0.35; placeV(Hh, LEDGE.clone().add(V(0.25 * Hh * u * u, 0, 0)), Math.PI / 2, { armL: { z: 0.42 + 1.0 * u, x: -0.6 * u }, armR: { z: 0.42 + 1.1 * u, x: -0.4 * u }, lean: -0.35 * u, legR: { x: -0.5 * u }, head: { x: 0.45 - 0.6 * u }, ord: "YXZ" }); }
   else if (t < 221.65) { const u = (t - 221.35) / 0.3, a = LEDGE.clone().add(V(0.25 * Hh, 0, 0));
-    const p = V(lerp(a.x, SEAM_LAND.x, u), lerp(a.y, seamY, u * u), lerp(a.z, SEAM_LAND.z, u)); placeV(Hh, p, Math.PI / 2, { armL: { z: 1.4, x: -0.6 }, armR: { z: 1.5, x: -0.4 }, lean: -0.35 - 0.25 * u, legL: { x: -0.6 * u, k: 0.4 * u }, legR: { x: -0.9 * u, k: 0.6 * u }, head: { x: -0.2 }, ord: "YXZ" }); }
+    const p = V(lerp(a.x, SEAM_SIT.x, u), lerp(a.y, seamY, u * u), lerp(a.z, SEAM_SIT.z, u)); placeV(Hh, p, Math.PI / 2, { armL: { z: 1.4, x: -0.6 }, armR: { z: 1.5, x: -0.4 }, lean: -0.35 - 0.25 * u, legL: { x: -0.6 * u, k: 0.4 * u }, legR: { x: -0.9 * u, k: 0.6 * u }, head: { x: -0.2 }, ord: "YXZ" }); }
   else if (t < 224.6) {   // lands on its bottom, sits a beat (hips on the seam floor, legs out, hands behind), then gets up onto its feet
     const k = sm(221.65, 221.95, t), up = sm(222.5, 223.9, t), sit = k * (1 - up), crouch = Math.sin(Math.PI * up);
     const land = { armL: { z: 1.4, x: -0.6 }, armR: { z: 1.5, x: -0.4 }, lean: -0.6, legL: { x: -0.6, k: 0.4 }, legR: { x: -0.9, k: 0.6 }, head: { x: -0.2 } };
@@ -599,7 +600,7 @@ S[16] = (t, Hh) => {
     const kneel = { legL: { x: -1.3, k: 2.0 }, legR: { x: -0.5, k: 1.2 }, armL: { z: 0.5, x: -0.4 }, armR: { z: 0.5, x: -0.3 }, lean: 0.35, head: { x: 0.2 } };
     let pose = k < 1 ? blendPose(land, seat, k) : blendPose(seat, STAND, up); if (up > 0 && up < 1) pose = blendPose(pose, kneel, crouch * 0.8);
     const drop = 0.27 * Hh * sit + 0.2 * Hh * crouch * 0.8 * (1 - sit);   // hips 0.585 s above the soles: seated, they rest on the seam floor
-    place(Hh, SEAM_LAND.x, seamY - drop, SEAM_LAND.z, Math.PI / 2, { ...pose, ord: "YXZ" });
+    place(Hh, lerp(SEAM_SIT.x, SEAM_LAND.x, sm(0.35, 0.9, up)), seamY - drop, SEAM_LAND.z, Math.PI / 2, { ...pose, ord: "YXZ" });
     if (up > 0) { const low = Math.min(footWorld(1).y, footWorld(-1).y); fig.group.position.y += (seamY - low) * Math.min(1, up / 0.25); fig.group.updateMatrixWorld(true); } }   // getting up: the soles stay on the floor
   else { const w = walk(t, 224.6, SEAM_LAND, V(SEAM_E0 - 0.0006, seamY, 0.0029), Hh); const climb = ease((t - (w.end + 0.1)) / 1.8);
     if (!w.done || climb <= 0) placeV(Hh, w.p, w.yaw, w.pose);
