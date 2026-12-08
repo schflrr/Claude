@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, ".."))
 import comp
 SRC = "../previews/pl-long-4k-clean.mp4"   # without the bubbles; they are drawn again for the vertical frame
-import bubbles, bubble_film
+import bubbles, bubble_film, subscribe
 BH = bubble_film.heads(); OUT = "../shorts"; os.makedirs(OUT, exist_ok=True)
 FPS, W4, H4, W, H = 30, 3840, 2160, 1080, 1920
 BAND = int(0.25 * H4); CH = H4 - BAND; CW = int(round(CH * 9 / 16)) // 2 * 2     # 912 x 1620 window; it stays below BAND while a 16:9 card is up (cards reach 0.24 H)
@@ -129,6 +129,10 @@ def bubble_plan(i0, wx, wy):
         hs = [((BH[i][2][0] - wx[i - i0]) * sc, (BH[i][2][1] - wy[i - i0]) * sc, BH[i][2][2] * sc) for i in fr]
         for i, (cx, cy, dots) in zip(fr, bubbles.track_below_header(hs, s, W, H, 0.78)): out[i] = (s, BH[i][1], d, cx, cy, dots)
     return out
+def sub_start(n):
+    """Film time the Like/Subscribe prompt starts in part n (clear of the thought bubbles and the end card)."""
+    a, b, _ = PARTS[n - 1]
+    return subscribe.slot(a, b, [(x, x + d) for x, d, s in bubbles.PL] + [(540.0, 560.0)])
 def bubble(img, i, P):
     if i in P: s, u, d, cx, cy, dots = P[i]; bubbles.draw(img, s, u, d, 0.78, cx, cy, dots)
 def make(n):
@@ -138,7 +142,7 @@ def make(n):
                             "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                             "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", tmpv], stdin=subprocess.PIPE)
-    wx, wy = window(i0, i1); sz = W4 * H4 * 3; P = bubble_plan(i0, wx, wy)
+    wx, wy = window(i0, i1); sz = W4 * H4 * 3; P = bubble_plan(i0, wx, wy); st = sub_start(n)
     for k in range(N):
         buf = src.stdout.read(sz)
         if len(buf) < sz: raise SystemExit(f"short read at {k}")
@@ -148,14 +152,17 @@ def make(n):
         img = Image.fromarray(im).convert("RGBA")
         img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, last))
         bubble(img, i, P)
+        if st is not None: subscribe.draw(img, t - st, "pl", subscribe.PX_SHORT, subscribe.CX_SHORT, subscribe.BY_SHORT)
         if k < 6: img = Image.blend(Image.new("RGBA", (W, H), (0, 0, 0, 255)), img, (k + 1) / 7)   # tiny fade from black
         enc.stdin.write(img.convert("RGB").tobytes())
     enc.stdin.close(); enc.wait(); src.wait()
     d = N / FPS
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmpv, "-ss", f"{a:.3f}", "-t", f"{d:.3f}", "-i", SRC, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                    "-af", f"afade=t=in:d=0.25,afade=t=out:st={d - 0.6:.3f}:d=0.6,loudnorm=I=-15:TP=-2:LRA=11,aresample=48000,alimiter=limit=0.75:level=false",
+    sfx = f"{OUT}/.pl-part{n}.sfx.wav"; subscribe.write_wav(sfx, subscribe.track("pl", d, [st - a] if st is not None else []))
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmpv, "-ss", f"{a:.3f}", "-t", f"{d:.3f}", "-i", SRC, "-i", sfx, "-map", "0:v", "-map", "[a]", "-c:v", "copy",
+                    "-filter_complex", f"[2:a]aformat=channel_layouts=stereo,volume={subscribe.SFX_GAIN}dB[s];[1:a][s]amix=inputs=2:normalize=0:duration=first,"
+                    f"afade=t=in:d=0.25,afade=t=out:st={d - 0.6:.3f}:d=0.6,loudnorm=I=-15:TP=-2:LRA=11,aresample=48000,alimiter=limit=0.75:level=false[a]",
                     "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-shortest", "-movflags", "+faststart", out], check=True)
-    os.remove(tmpv); li = level(out); print("made", out, f"{d:.1f}s", f"{li:.1f} LUFS", flush=True)
+    os.remove(tmpv); os.remove(sfx); li = level(out); print("made", out, f"{d:.1f}s", f"{li:.1f} LUFS", flush=True)
 def level(out):
     """Measure integrated loudness; if it is off -15 by more than 0.7 LU (single-pass loudnorm can overshoot on quiet end cards), apply a fixed gain."""
     import re
@@ -172,7 +179,10 @@ def still(t, n):
     fr = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", SRC, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
     fr = np.frombuffer(fr, np.uint8).reshape(H4, W4, 3); i0 = int(a * FPS); wx, wy = window(i0, int(b * FPS)); x0, y0 = wx[i - i0], wy[i - i0]; P = bubble_plan(i0, wx, wy)
     img = Image.fromarray(crop(fr, x0, y0)).convert("RGBA")
-    img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, n == len(PARTS))); bubble(img, i, P); return img.convert("RGB")
+    img.alpha_composite(end_card(t) if t >= 540 else words(t, i, header, n == len(PARTS))); bubble(img, i, P)
+    st = sub_start(n)
+    if st is not None: subscribe.draw(img, t - st, "pl", subscribe.PX_SHORT, subscribe.CX_SHORT, subscribe.BY_SHORT)
+    return img.convert("RGB")
 if __name__ == "__main__" and sys.argv[1:2] == ["still"]:
     os.makedirs(f"{OUT}/stills", exist_ok=True)
     for tt in sys.argv[2:]:

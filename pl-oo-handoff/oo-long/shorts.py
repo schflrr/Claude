@@ -10,7 +10,7 @@ import os, sys, subprocess, math
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, ".."))
-import comp, bubbles
+import comp, bubbles, subscribe
 from comp import W, H, FPS, sm, lerp, shot, COPY, CHIPS, LABELS, CREDIT, ICE, LILAC, TEAL, CLK_L, CLK_C, hms, GAL
 AUD = "../previews/oo-black-hole-long-4k-music-clean.mp4"; OUT = "../shorts"; os.makedirs(OUT, exist_ok=True)
 VW, VH = 1080, 1920
@@ -184,26 +184,34 @@ def bubble_plan(i0, cxs):
             hx, hy, hr = bubbles.head_at(pts, i / FPS); hs.append(((hx - int(round(cxs[i - i0] - WW / 2))) * sc, hy * sc, hr * sc))
         for i, (cx, cy, dots) in zip(fr, bubbles.track_below_header(hs, s, VW, VH, 0.78)): out[i] = (s, i / FPS - a, d, cx, cy, dots)
     return out
-def render(i, header, cx, P={}):
+def sub_start(n):
+    """Film time the Like/Subscribe prompt starts in part n: clear of captions (same part of the frame), bubbles, the clocks, credit and end."""
+    a, b, _ = PARTS[n - 1]
+    busy = [(x, y) for x, y, s in COPY] + [(x, x + d) for x, d, s, p in bubbles.OO] + [(268.0, 290.0), (CREDIT[0], 490.0)]
+    return subscribe.slot(a, b, busy)
+def render(i, header, cx, P={}, st=None):
     img = Image.fromarray(picture(i, cx)).convert("RGBA"); img.alpha_composite(words(i / FPS, header))
     if i in P: s, u, d, bx, by, dots = P[i]; bubbles.draw(img, s, u, d, 0.78, bx, by, dots)
+    if st is not None: subscribe.draw(img, i / FPS - st, "oo", subscribe.PX_SHORT, subscribe.CX_SHORT, subscribe.BY_SHORT)
     return img.convert("RGB")
 
 def make(n):
     a, b, header = PARTS[n - 1]; i0, i1 = int(round(a * FPS)), int(round(b * FPS)); N = i1 - i0
-    out = f"{OUT}/oo-part{n}.mp4"; tmpv = f"{OUT}/.oo-part{n}.video.mp4"; cx = track_x(i0, i1); P = bubble_plan(i0, cx)
+    out = f"{OUT}/oo-part{n}.mp4"; tmpv = f"{OUT}/.oo-part{n}.video.mp4"; cx = track_x(i0, i1); P = bubble_plan(i0, cx); st = sub_start(n)
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{VW}x{VH}", "-r", str(FPS), "-i", "-",
                             "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", tmpv], stdin=subprocess.PIPE)
     for k in range(N):
-        img = render(i0 + k, header, cx[k], P)
+        img = render(i0 + k, header, cx[k], P, st)
         if k < 6: img = Image.blend(Image.new("RGB", (VW, VH)), img, (k + 1) / 7)
         enc.stdin.write(img.tobytes())
         if k % 600 == 0: print(f"part {n} frame {k}/{N}", flush=True)
     enc.stdin.close(); enc.wait(); d = N / FPS
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmpv, "-ss", f"{a:.3f}", "-t", f"{d:.3f}", "-i", AUD, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                    "-af", f"afade=t=in:d=0.25,afade=t=out:st={d - 0.8:.3f}:d=0.8,loudnorm=I=-15:TP=-2:LRA=11,aresample=48000,alimiter=limit=0.75:level=false",
+    sfx = f"{OUT}/.oo-part{n}.sfx.wav"; subscribe.write_wav(sfx, subscribe.track("oo", d, [st - a] if st is not None else []))
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmpv, "-ss", f"{a:.3f}", "-t", f"{d:.3f}", "-i", AUD, "-i", sfx, "-map", "0:v", "-map", "[a]", "-c:v", "copy",
+                    "-filter_complex", f"[2:a]aformat=channel_layouts=stereo,volume={subscribe.SFX_GAIN}dB[s];[1:a][s]amix=inputs=2:normalize=0:duration=first,"
+                    f"afade=t=in:d=0.25,afade=t=out:st={d - 0.8:.3f}:d=0.8,loudnorm=I=-15:TP=-2:LRA=11,aresample=48000,alimiter=limit=0.75:level=false[a]",
                     "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-shortest", "-movflags", "+faststart", out], check=True)
-    os.remove(tmpv); li = level(out); print("made", out, f"{d:.1f}s", f"{li:.1f} LUFS", flush=True)
+    os.remove(tmpv); os.remove(sfx); li = level(out); print("made", out, f"{d:.1f}s", f"{li:.1f} LUFS", flush=True)
 
 def level(out):
     """Measure integrated loudness; if it is off -15 by more than 0.7 LU (single-pass loudnorm can overshoot on quiet end cards), apply a fixed gain."""
@@ -220,7 +228,7 @@ if __name__ == "__main__" and sys.argv[1:2] == ["still"]:
     for tt in sys.argv[2:]:
         t = float(tt); n = next(k + 1 for k, p in enumerate(PARTS) if p[0] <= t < p[1]); a, b, header = PARTS[n - 1]
         i0 = int(round(a * FPS)); i = int(round(t * FPS)); cx = track_x(i0, int(round(b * FPS)))
-        render(i, header, cx[i - i0], bubble_plan(i0, cx)).save(f"{OUT}/stills/oo_{t:.1f}.jpg", quality=88)
+        render(i, header, cx[i - i0], bubble_plan(i0, cx), sub_start(n)).save(f"{OUT}/stills/oo_{t:.1f}.jpg", quality=88)
     sys.exit(0)
 if __name__ == "__main__":
     for n in (map(int, sys.argv[1:]) if len(sys.argv) > 1 else range(1, len(PARTS) + 1)): make(n)

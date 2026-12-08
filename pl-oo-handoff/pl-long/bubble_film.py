@@ -4,7 +4,7 @@ import json, os, sys, subprocess
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE); sys.path.insert(0, os.path.join(HERE, ".."))
-import bubbles
+import bubbles, subscribe
 SRC, OUT, TMP = "../previews/pl-long-4k-clean.mp4", "../previews/pl-long-4k.mp4", "work/bubbles_video.mp4"
 W, H, FPS = 3840, 2160, 30
 F = {}
@@ -49,9 +49,11 @@ if __name__ == "__main__":
     while True:
         buf = dec.stdout.read(W * H * 3)
         if len(buf) < W * H * 3: break
-        if n in B:
-            k, u, cx, cy, dots = B[n]; a, d, s = bubbles.PL[k]
-            lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); bubbles.draw(lay, s, u, d, 1.0, cx, cy, dots)
+        su = [n / FPS - a0 for a0 in subscribe.WHEN["pl"] if 0 <= n / FPS - a0 <= subscribe.DUR]
+        if n in B or su:
+            lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            if n in B: k, u, cx, cy, dots = B[n]; a, d, s = bubbles.PL[k]; bubbles.draw(lay, s, u, d, 1.0, cx, cy, dots)
+            for u in su: subscribe.draw(lay, u, "pl", subscribe.PX_FILM, W / 2, subscribe.BY_FILM)
             bb = lay.getbbox()
             if bb:
                 fr = np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy(); x0, y0, x1, y1 = bb
@@ -60,5 +62,10 @@ if __name__ == "__main__":
         enc.stdin.write(buf); n += 1
         if n % 900 == 0: print("frame", n, "of", N, flush=True)
     enc.stdin.close(); enc.wait(); dec.wait()
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", TMP, "-i", SRC, "-map", "0:v", "-map", "1:a", "-c", "copy", "-movflags", "+faststart", OUT], check=True)
+    # sound: the film's mix with the Like/Subscribe sound under it at each prompt
+    dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", SRC]))
+    sfx = "work/subscribe_sfx.wav"; subscribe.write_wav(sfx, subscribe.track("pl", dur, subscribe.WHEN["pl"]))
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", TMP, "-i", SRC, "-i", sfx, "-filter_complex",
+                    f"[2:a]aformat=channel_layouts=stereo,volume={subscribe.SFX_GAIN}dB[s];[1:a][s]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.84:level=false[a]",
+                    "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", OUT], check=True)
     print("BUBBLEFILMDONE", n, flush=True)
