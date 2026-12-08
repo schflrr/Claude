@@ -14,8 +14,9 @@ DUR = 4.6
 T_IN, T_LIKE, T_SUB, T_OUT = 0.0, 1.25, 2.35, 4.15
 STYLE = {
     # pill fill, outline, text, accent (Like fill / Subscribe fill), "subscribed" fill
-    "pl": dict(fill=(24, 25, 29, 235), line=(244, 242, 236, 70), text=(244, 242, 236), acc=(214, 91, 234), done=(52, 54, 60, 240)),
-    "oo": dict(fill=(40, 32, 96, 215), line=(150, 132, 214, 255), text=(236, 242, 255), acc=(150, 132, 214), done=(28, 24, 64, 225)),
+    # flip: after the tap the button turns to "Subscribed" with a check (PL); OO keeps saying "Subscribe" (the tap only glows and rings the bell)
+    "pl": dict(fill=(24, 25, 29, 235), line=(244, 242, 236, 70), text=(244, 242, 236), acc=(214, 91, 234), done=(52, 54, 60, 240), flip=True),
+    "oo": dict(fill=(40, 32, 96, 215), line=(150, 132, 214, 255), text=(236, 242, 255), acc=(150, 132, 214), done=(28, 24, 64, 225), flip=False),
 }
 WHEN = {"pl": [38.0, 488.6], "oo": [102.0, 414.5]}
 PX_FILM = 1.6; BY_FILM = 2050        # films: scale and bottom of the buttons (3840x2160)
@@ -62,8 +63,8 @@ def draw(lay, u, style, px, cx, by):
     st = STYLE[style]; H = 150 * px; f = font(68 * px, 650); g = Image.new("RGBA", lay.size, (0, 0, 0, 0)); d = ImageDraw.Draw(g)
     # sizes
     lw = 110 * px + d.textlength("Like", font=f) + 70 * px
-    sub_t = "Subscribed" if u >= T_SUB else "Subscribe"
-    sw = 110 * px + d.textlength("Subscribed", font=f) + 70 * px + 70 * px   # room for the check
+    sub_t = "Subscribed" if (u >= T_SUB and st["flip"]) else "Subscribe"
+    sw = 110 * px + d.textlength("Subscribed" if st["flip"] else "Subscribe", font=f) + 70 * px + (70 * px if st["flip"] else 0)   # room for the check
     gap = 34 * px; tw = lw + gap + sw; x0 = cx - tw / 2; y0 = by - H
     # appear / leave: pop up from below with a little overshoot; out: sink and fade
     k_in = back((u - T_IN) / 0.38); a_in = sm(T_IN, T_IN + 0.2, u)
@@ -87,12 +88,17 @@ def draw(lay, u, style, px, cx, by):
             ox, oy = ix + s / 2, iy + s / 2
             d.line([(ox + r0 * math.cos(a), oy + r0 * math.sin(a)), (ox + r1 * math.cos(a), oy + r1 * math.sin(a))], fill=st["acc"], width=max(2, int(7 * px)))
     # Subscribe
-    done = u >= T_SUB; kp = press(T_SUB)
+    rang = u >= T_SUB; done = rang and st["flip"]; kp = press(T_SUB)
     box = [x0 + lw + gap, y0 + dy, x0 + tw, y0 + H + dy]; ccx, ccy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
     box = [ccx + (box[0] - ccx) * kp, ccy + (box[1] - ccy) * kp, ccx + (box[2] - ccx) * kp, ccy + (box[3] - ccy) * kp]
     d.rounded_rectangle(box, radius=H / 2 * kp, fill=st["done"] if done else st["acc"] + (255,), outline=st["line"], width=max(2, int(4 * px)))
     s = 70 * px * kp; ix = box[0] + 44 * px; iy = ccy - s / 2
-    ring = math.sin((u - T_SUB) * 26) * 0.45 * math.exp(-(u - T_SUB) * 3.2) if done else 0.0
+    if rang and not st["flip"]:                                        # OO: a soft glow pulses out from the button on the tap
+        gu = (u - T_SUB) / 0.7
+        if gu < 1:
+            gr = 18 * px * (1 + 2.5 * gu)
+            d.rounded_rectangle([box[0] - gr, box[1] - gr, box[2] + gr, box[3] + gr], radius=H / 2 + gr, outline=st["acc"] + (int(170 * (1 - gu)),), width=max(2, int(6 * px)))
+    ring = math.sin((u - T_SUB) * 26) * 0.45 * math.exp(-(u - T_SUB) * 3.2) if rang else 0.0
     bell(d, ix, iy, s, st["text"], ring)
     tx = ix + s + 24 * px
     d.text((tx, ccy), sub_t, font=f, anchor="lm", fill=st["text"])
