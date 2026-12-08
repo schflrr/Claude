@@ -98,6 +98,15 @@ SFX laid over a meme hold or freeze should land about level with the voice (-14 
 
 Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 
+**End banner on every clip (owner, 2026-12-08, Pill style approved).** Every clip ends with a white "Follow for more <streamer>" pill (`tools/follow_banner.py`, style `pill`), top third (y 0.2), popping in after the last subtitle line ends. Never at the start: the first seconds are the hook. One text at a time still holds, so no subtitle may be on screen while it shows:
+- Clip ends on TV static: cut at the static's first frame and use `--mode static --ext 1.5` (the static is stretched to 1.5 s and its hiss drops under the banner).
+- A clean tail of 1.5 s or more after the last line: `--mode none` from the line's end.
+- A shorter clean tail: `--mode clone --ext 1.5` (holds the last frame).
+- The last line runs to the final frame: add the static ending (`--mode static`).
+- Sound: a soft pop only when the clip has under 3 SFX (static counts); otherwise `--no-sound`.
+- Campaign clips: only if that campaign's guide allows a call to action. ArthurTV 04 was left without it.
+- Use the streamer's usual short name (Steve, Lacy, StableRonaldo). Find the last line's end from the frames, not only the job (render_clip holds the last line to the end).
+
 ## Captions, text and framing (phone first)
 - Hook caption box: white rounded TikTok box, black Montserrat, true and named (creator first). Over 20 s → first 5 s only.
 - **Facecam streams = split layout (2026-12-03, after the Emiru reach review):** face full-width on top (`face_h` 800),

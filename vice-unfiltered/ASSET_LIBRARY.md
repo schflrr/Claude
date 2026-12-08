@@ -5,6 +5,11 @@ batch doesn't repeat itself. Paths are relative to `assets/`. Campaign column: �
 ❌ never. "Reach" = Emiru, Nogla, Marlon, TJR, Social Media Justice. Marlon and Social Media Justice are documentary
 tone: no comedy SFX or meme inserts at all.
 
+## End banner
+| Asset | Length | The moment it's for | Campaigns |
+|---|---|---|---|
+| `tools/follow_banner.py` style `pill` ("Follow for more <streamer>", white pill, pink dot) | 1.5–1.9 s | The end of every clip, after the last subtitle line (see EDIT_PLAYBOOK, End banner). Soft 880 Hz pop only when the clip has room under the 3-SFX limit. | ⚠️ only where the campaign guide allows a call to action |
+
 ## Sound effects
 | Asset | Length | The moment it's for | Campaigns |
 |---|---|---|---|
