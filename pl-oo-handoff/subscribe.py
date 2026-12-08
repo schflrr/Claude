@@ -170,5 +170,5 @@ def slot(a, b, busy, margin=0.6):
         if all(t + DUR + margin <= s or t >= e + margin for s, e in busy): return round(t, 2)
         t -= 0.1
     return None
-SFX_GAIN = -6.0   # dB applied to the prompt's sound when it is mixed under the film's mix
+SFX_GAIN = -1.0   # dB applied to the prompt's sound when it is mixed under the film's mix
 PX_SHORT, CX_SHORT, BY_SHORT = 0.74, 460, 1500   # Shorts: left of the app's button column, above its title/description area
