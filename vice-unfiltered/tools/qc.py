@@ -3,7 +3,7 @@
 
 Usage: python3 -I qc.py <video.mp4> <out_dir> [--at 7.0,8.5,12.2]
 
-Writes <out_dir>/QC_REPORT.txt and <out_dir>/QC_FRAMES.jpg (frames at 0 s,
+Writes <out_dir>/QC_REPORT.txt, <out_dir>/QC_FRAMES.jpg and QC_DETAIL.jpg (1:1 crops) (frames at 0 s,
 every --at time, 1 s before the end and the final frame). Exit code 0 only if
 every hard check passes. Times passed with --at are the hook, each meme
 insert, each transition and each freeze from the job's EDL.
@@ -136,12 +136,31 @@ def main():
             d.text((x + 4, h + 14), lbl, fill=(255, 255, 255), font=font)
             x += im.width + 8
         sheet.save(os.path.join(out, "QC_FRAMES.jpg"), quality=88)
+        # QC_DETAIL.jpg: the face/top area and the middle of the frame at 1:1 pixels (owner, 2026-12-10). The shrunk
+        # QC_FRAMES sheet hides softness; judge sharpness here, at the size a phone actually shows.
+        mids = [(l, Image.open(p).convert("RGB")) for l, p in frames[1:-1] if os.path.exists(p)] or ims[:1]
+        tiles = []
+        for lbl, im in mids[:4]:
+            W0, H0 = im.size
+            for name, (cx, cy) in (("top", (W0 // 2, int(H0 * 0.17))), ("mid", (W0 // 2, int(H0 * 0.55)))):
+                box = (max(0, cx - 210), max(0, cy - 210), min(W0, cx + 210), min(H0, cy + 210))
+                tiles.append((f"{lbl} {name}", im.crop(box)))
+        if tiles:
+            cols = 4
+            rows_n = (len(tiles) + cols - 1) // cols
+            det = Image.new("RGB", (cols * 428 + 8, rows_n * 460 + 8), (30, 30, 30))
+            dd = ImageDraw.Draw(det)
+            for i, (lbl, tile) in enumerate(tiles):
+                x0, y0 = 8 + (i % cols) * 428, 8 + (i // cols) * 460
+                det.paste(tile, (x0, y0))
+                dd.text((x0 + 4, y0 + 424), lbl, fill=(255, 255, 255), font=font)
+            det.save(os.path.join(out, "QC_DETAIL.jpg"), quality=92)
 
     failed = [c for c in checks if c[0] == "FAIL"]
     lines = [f"QC  {os.path.basename(src)}", f"size {os.path.getsize(src)/1e6:.2f} MB  duration {dur:.3f}s", ""]
     lines += [f"{s}  {n:26} {d}" for s, n, d in checks] + [""] + [f"NOTE {n}" for n in notes]
     lines += ["", f"RESULT: {'PASS' if not failed else f'FAIL ({len(failed)} checks)'}",
-              "Visual review of QC_FRAMES.jpg is still required before delivery."]
+              "Visual review of QC_FRAMES.jpg and QC_DETAIL.jpg (1:1 pixels: faces and text must read sharp) is still required before delivery."]
     report = "\n".join(lines)
     with open(os.path.join(out, "QC_REPORT.txt"), "w") as f:
         f.write(report + "\n")

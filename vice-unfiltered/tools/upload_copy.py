@@ -1,6 +1,10 @@
 """Make the studio/phone upload copy of a finished export, as sharp as the size limit allows.
 
-    python3 -I tools/upload_copy.py <master.mp4> <out_upload_small.mp4> [--max-mb 14.6] [--cap-kbps 16000]
+    python3 -I tools/upload_copy.py <master.mp4> <out_upload.mp4> [--max-mb 60] [--cap-kbps 20000]
+
+Default (owner, 2026-12-10, "full and HD quality"): up to 60 MB and 20 Mbps, for the Railway studio, whose downloads go
+through the browser's own downloader (no 16 MiB save-prompt limit). Short clips come out near master quality.
+For the Claude artifact studio only, pass --max-mb 14.6 --cap-kbps 16000 (its save prompt fails over 16 MiB).
 
 The video bitrate is chosen to fill the size limit (minus audio and container overhead), capped at
 --cap-kbps, instead of a fixed 4000k. Short clips therefore get 8-16 Mbps instead of 4.
@@ -22,7 +26,7 @@ def main():
         return float(a[a.index(k) + 1]) if k in a else d
     src, out = os.path.abspath(a[0]), os.path.abspath(a[1])
     assert not os.path.exists(out), f'{out} exists (never overwrite; bump the version)'
-    max_mb, cap = opt('--max-mb', 14.6), opt('--cap-kbps', 16000)
+    max_mb, cap = opt('--max-mb', 60), opt('--cap-kbps', 20000)
     d = dur(src)
     pr = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name,bit_rate',
                          '-of', 'csv=p=0', src], capture_output=True, text=True).stdout.strip().split(',')

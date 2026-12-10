@@ -3,6 +3,7 @@
 
 Usage (from the vice-unfiltered folder):
     python3 -I tools/render_clip.py work/<job>.json
+    python3 -I tools/render_clip.py work/<job>.json --check   # picture-quality report only, no render (run before editing)
 
 Job schema (paths relative to vice-unfiltered/; a bare SFX filename resolves to
 assets/CORE_2026-11-22/SFX/MP3/<name>; image paths may be relative to
@@ -240,6 +241,49 @@ def deal_with_it_frames(base_img, e, eyes_canvas, n, fps, outdir):
     return {"width": gw, "height": gh, "angle": ang, "eye_dist": d_eye, "land": (tx, ty)}
 
 
+def picture_quality(job, src, src_w, src_h):
+    """Picture-quality report (owner, 2026-12-10: "prevent soft clips"). Lists how much each part of the frame is
+    enlarged and flags what will look soft on a phone: a source under 1080p, a low-bitrate source (a re-encoded clip or
+    re-upload), or any box blown up 1.5x or more. Filters can't add detail the source never had, so fix these at the
+    source: the streamer's own 1080p VOD, a moment with a bigger or closer camera, or a layout with less enlargement."""
+    W, H = 1080, 1920
+    out = []
+    short = min(src_w, src_h)
+    if short < 1080:
+        out.append(f"QUALITY WARNING: source is {src_w}x{src_h} (under 1080p); get the 1080p VOD before editing")
+    try:
+        fr = json.loads(sh(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=bit_rate,r_frame_rate",
+                            "-show_entries", "format=bit_rate", "-of", "json", src]).stdout)
+        br = int(fr["streams"][0].get("bit_rate") or fr["format"].get("bit_rate") or 0) / 1e6
+        num, den = (fr["streams"][0].get("r_frame_rate") or "30/1").split("/")
+        fps_src = float(num) / float(den or 1)
+        floor = (src_w * src_h) / (1920 * 1080) * (5.0 if fps_src > 40 else 3.5)   # rough floor for a clean H.264 stream
+        if br and br < floor:
+            out.append(f"QUALITY WARNING: source video bitrate {br:.1f} Mbps is low for {src_w}x{src_h}@{fps_src:.0f} "
+                       f"(clean streams are {floor:.1f}+); likely a re-encoded clip or re-upload, ask for the original VOD")
+    except Exception:
+        pass
+    lay = job.get("layout", {"mode": "fit"})
+    boxes = []
+    if lay.get("mode") == "split":
+        face_h = int(lay.get("face_h", 640))
+        fx, fy, fw, fh = lay["facecam"]
+        gx, gy, gw, gh = lay["gameplay"]
+        boxes = [("facecam", fw, fh, max(W / fw, face_h / fh)), ("gameplay", gw, gh, max(W / gw, (H - face_h) / gh))]
+    elif lay.get("mode") == "crop":
+        x, y, w, h = lay["rect"]
+        boxes = [("crop", w, h, W / w)]
+    else:
+        boxes = [("frame", src_w, src_h, min(W / src_w, H / src_h))]
+    for name, w, h, k in boxes:
+        line = f"Enlargement: {name} {w}x{h} shown at x{k:.2f}"
+        if k >= 1.5:
+            line = (f"QUALITY WARNING: {name} {w}x{h} is enlarged x{k:.2f} (soft on a phone); prefer a moment with a bigger "
+                    f"or closer camera, a sharper source, or a layout that enlarges it less")
+        out.append(line)
+    return out
+
+
 def layout_filter(job, src_w, src_h):
     lay = job.get("layout", {"mode": "fit"})
     fps = job["fps"]
@@ -298,6 +342,13 @@ def zoom_filter(z, t0):
 def main():
     job_path = sys.argv[1]
     job = json.load(open(job_path))
+    if "--check" in sys.argv:
+        src = resolve(job["source"], "source")
+        pr = json.loads(sh(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                            "-of", "json", src]).stdout)["streams"][0]
+        rep = picture_quality(job, src, pr["width"], pr["height"])
+        print("\n".join(rep))
+        sys.exit(1 if any(r.startswith("QUALITY WARNING") for r in rep) else 0)
     fps = int(job.get("fps", 30))
     job["fps"] = fps
     name = f'{job["streamer"]}_{int(job["clip_no"]):02d}_{job["moment"]}'
@@ -315,6 +366,9 @@ def main():
     src_audio = has_audio(src)
     notes = [f"Job: {os.path.relpath(job_path, ROOT)}", f"Source: {os.path.relpath(src, ROOT)} "
              f"({probe['width']}x{probe['height']}, audio={'yes' if src_audio else 'NO'})"]
+    for q in picture_quality(job, src, probe["width"], probe["height"]):
+        print(q)
+        notes.append(q)
 
     # --- base timeline on the frame grid
     segs, B = [], 0

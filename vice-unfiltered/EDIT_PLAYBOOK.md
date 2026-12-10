@@ -33,15 +33,33 @@ frame, nothing covering faces/action/overlays), and loudness around each beat (n
 Move, shorten, lower or remove anything that steps on a beat, then re-check. (This is the closest equivalent to
 watching, since I can't play video in real time.)
 
-Studio download copy: every card's download file must be **under 15 MB** (2-pass x264, bitrate sized to the runtime,
-AAC 192k), saved as `<name>_V<n>_upload_small.mp4`. The studio's save prompt fails on files over 16 MiB (owner hit this
-on Arthur 01, 2026-12-04). The full-quality master stays in the deliverables folder.
-**Always make it with `python3 -I tools/upload_copy.py <master> <out>`** (owner, 2026-12-10: "preserve as much quality
-as possible"): it fills the ~14.6 MB budget (a 12 s clip gets ~9.5 Mbps, capped at 16 Mbps) instead of a fixed 4000k.
+Studio download copy (owner, 2026-12-10: "full and HD quality"): **always make it with
+`python3 -I tools/upload_copy.py <master> <out>`**, saved as `<name>_V<n>_upload.mp4`. For the Railway studio (primary)
+it fills up to 60 MB at up to 20 Mbps, so short clips come out near master quality; Railway downloads use the
+browser's own downloader, so the old 16 MiB save-prompt limit no longer applies there. Only for the Claude artifact
+studio pass `--max-mb 14.6 --cap-kbps 16000` (its save prompt failed over 16 MiB on Arthur 01, 2026-12-04). Cards made
+before 2026-12-10 carry the older ~14.6 MB copies. The full-quality master stays in the deliverables folder.
 Split layouts upscale the facecam/gameplay with lanczos plus a light unsharp when enlarged 1.5x or more
 (`render_clip.py`). A small stream facecam (e.g. Lacy's 540x300) stays soft regardless; prefer the sharpest source
 (Twitch VOD or the streamer's own 1080p upload over a re-upload) and a tighter, smaller facecam band when it's very low-res.
 SFX laid over a meme hold or freeze should land about level with the voice (-14 LUFS); at -6 gain they came out ~5 dB too quiet.
+
+## Picture quality: no soft clips (owner, 2026-12-10)
+Softness comes from the source, the crop and the camera, never from the upload copy (those already run 4-10 Mbps).
+Filters can't add detail the stream never had: denoise + CAS/unsharp tested on Lacy 11 gave only marginally crisper
+edges, and re-encoding an upload copy adds blocking. So prevent it before the edit:
+- **Before editing:** run `python3 -I tools/render_clip.py <job.json> --check`. It reports every box's enlargement
+  and flags a source under 1080p, a low-bitrate source (a re-encoded clip or re-upload) or any box enlarged 1.5x or
+  more. A QUALITY WARNING means: fix the source first, or tell the owner the clip will be soft before he picks it.
+- **Sources:** the streamer's own 1080p VOD (Twitch VOD at Source quality, or their own 1080p YouTube upload), never a
+  Twitch clip, re-upload or screen recording when the VOD exists. Steve 09/12/13 (606-404 px Twitch clips) and the
+  720p Emiru downloads are the cautionary examples.
+- **Moments:** when two moments are equally good, take the one with the bigger or closer camera, steady and well lit.
+  A tiny stream facecam (Lacy 540x300, Arthur 390x410) is enlarged 2-2.8x in the split layout and stays soft whatever
+  the source; prefer IRL/full-camera stretches for those streamers, or say up front the face will be soft.
+- **Motion and low light:** fast movement and dark rooms look soft in any stream. Check the 1:1 crops at the payoff.
+- **QC:** look at `QC_DETAIL.jpg` (face/top and middle at 1:1 pixels), not only the shrunk `QC_FRAMES.jpg`. If the face
+  or the key text doesn't read sharp at 1:1, say so in the card's notes instead of calling it HD.
 
 ## Corrections he has given more than once (now defaults)
 - **Let the payoff land.** Hold the reaction/meme long enough. Crying Jordan was extended to ~4.3 s so the sad violin
@@ -130,6 +148,9 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
   shows the first 3 above the title: streamer tag first (POV streamer), then any campaign-required tags
   (Emiru: `#fortnitecreative #uefn`), then one or two tags for the moment (game, topic, animal, team), `#shorts` last.
   Tag only people and things actually in the clip, nothing off-topic for reach, and never more than 15 hashtags.
+- **TikTok hashtags (owner, 2026-12-10):** every TikTok card's hashtags (`exports.tiktok.hashtags`, which the
+  studio appends to the copied caption) always include the streamer's tag (POV streamer first), `#fyp` and `#viral`,
+  plus any campaign-required tags. Applied to every card in the studio on 2026-12-10.
 - **Clickbait titles (owner, 2026-12-05):** every YouTube title and TikTok caption opens with a curiosity gap built
   from what actually happens: setup… then the twist ("A Monster Truck Ran Over Arthur's Girl in GTA 6… Big Mistake"),
   a concrete number ("28 MILLION a Second"), or a real quote as the payoff. Name the streamer (no he/she guesses),
