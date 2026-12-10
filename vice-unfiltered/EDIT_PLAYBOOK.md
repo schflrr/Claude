@@ -36,6 +36,11 @@ watching, since I can't play video in real time.)
 Studio download copy: every card's download file must be **under 15 MB** (2-pass x264, bitrate sized to the runtime,
 AAC 192k), saved as `<name>_V<n>_upload_small.mp4`. The studio's save prompt fails on files over 16 MiB (owner hit this
 on Arthur 01, 2026-12-04). The full-quality master stays in the deliverables folder.
+**Always make it with `python3 -I tools/upload_copy.py <master> <out>`** (owner, 2026-12-10: "preserve as much quality
+as possible"): it fills the ~14.6 MB budget (a 12 s clip gets ~9.5 Mbps, capped at 16 Mbps) instead of a fixed 4000k.
+Split layouts upscale the facecam/gameplay with lanczos plus a light unsharp when enlarged 1.5x or more
+(`render_clip.py`). A small stream facecam (e.g. Lacy's 540x300) stays soft regardless; prefer the sharpest source
+(Twitch VOD or the streamer's own 1080p upload over a re-upload) and a tighter, smaller facecam band when it's very low-res.
 SFX laid over a meme hold or freeze should land about level with the voice (-14 LUFS); at -6 gain they came out ~5 dB too quiet.
 
 ## Corrections he has given more than once (now defaults)

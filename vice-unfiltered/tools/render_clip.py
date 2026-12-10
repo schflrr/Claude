@@ -254,9 +254,14 @@ def layout_filter(job, src_w, src_h):
             bx, by, bw, bh = lay["blur"]
             pre = (f"[a]split[a1][a2];[a2]crop={bw}:{bh}:{bx}:{by},boxblur=14:3[bl];"
                    f"[a1][bl]overlay={bx}:{by}[a];")
+        # Lanczos upscale; when a small facecam/gameplay box is enlarged 1.5x or more, add a light unsharp so it
+        # doesn't read as mush (it can't add detail the stream never had, but it holds edges and text).
+        def up(w, h, tw, th):
+            k = max(tw / w, th / h)
+            return f"scale={tw}:{th}:force_original_aspect_ratio=increase:flags=lanczos" + (",unsharp=5:5:0.6:5:5:0" if k >= 1.5 else "")
         return (f"[0:v]fps={fps},split[a][b];" + pre +
-                f"[a]crop={fw}:{fh}:{fx}:{fy},scale={W}:{face_h}:force_original_aspect_ratio=increase,crop={W}:{face_h}[f];"
-                f"[b]crop={gw}:{gh}:{gx}:{gy},scale={W}:{game_h}:force_original_aspect_ratio=increase,crop={W}:{game_h}[g];"
+                f"[a]crop={fw}:{fh}:{fx}:{fy},{up(fw, fh, W, face_h)},crop={W}:{face_h}[f];"
+                f"[b]crop={gw}:{gh}:{gx}:{gy},{up(gw, gh, W, game_h)},crop={W}:{game_h}[g];"
                 f"[f][g]vstack,setsar=1")
     if lay["mode"] == "crop":
         x, y, w, h = lay["rect"]
