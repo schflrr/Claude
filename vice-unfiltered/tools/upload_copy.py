@@ -4,7 +4,8 @@
 
 The video bitrate is chosen to fill the size limit (minus audio and container overhead), capped at
 --cap-kbps, instead of a fixed 4000k. Short clips therefore get 8-16 Mbps instead of 4.
-Two-pass libx264 (preset slow, high profile), AAC 192k, faststart. Runs in a temp dir so the
+Two-pass libx264 (preset slow, high profile), faststart. AAC audio from the master is copied untouched (a second
+AAC encode raised true peak by up to ~3 dB on limited masters); other audio is encoded to AAC 192k. Runs in a temp dir so the
 pass logs never land in the project. If the result is still over the limit, it retries 6% lower.
 """
 import os, subprocess, sys, tempfile
@@ -21,8 +22,13 @@ def main():
         return float(a[a.index(k) + 1]) if k in a else d
     src, out = os.path.abspath(a[0]), os.path.abspath(a[1])
     assert not os.path.exists(out), f'{out} exists (never overwrite; bump the version)'
-    max_mb, cap, akbps = opt('--max-mb', 14.6), opt('--cap-kbps', 16000), 192
+    max_mb, cap = opt('--max-mb', 14.6), opt('--cap-kbps', 16000)
     d = dur(src)
+    pr = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name,bit_rate',
+                         '-of', 'csv=p=0', src], capture_output=True, text=True).stdout.strip().split(',')
+    copy_audio = pr[0] == 'aac'
+    akbps = (int(pr[1]) // 1000 + 8) if copy_audio and len(pr) > 1 and pr[1].isdigit() else 192
+    acodec = ['-c:a', 'copy'] if copy_audio else ['-c:a', 'aac', '-b:a', '192k']
     kbps = min(cap, (max_mb * 8e6 * 0.97 / d) / 1000 - akbps)
     with tempfile.TemporaryDirectory() as t:
         for _ in range(6):
@@ -32,7 +38,7 @@ def main():
                     '-bufsize', f'{int(kbps * 2)}k', '-passlogfile', os.path.join(t, 'p')]
             subprocess.run(base + ['-pass', '1', '-an', '-f', 'mp4', os.devnull], check=True, cwd=t)
             tmp = os.path.join(t, 'o.mp4')
-            subprocess.run(base + ['-pass', '2', '-c:a', 'aac', '-b:a', f'{akbps}k', '-movflags', '+faststart', tmp],
+            subprocess.run(base + ['-pass', '2', *acodec, '-movflags', '+faststart', tmp],
                            check=True, cwd=t)
             mb = os.path.getsize(tmp) / 1e6
             if mb < max_mb + 0.3:
