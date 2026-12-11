@@ -72,6 +72,11 @@ tone: no comedy SFX or meme inserts at all.
 | `…/MEME_GIFS/sigma-skibidi(2).gif` | Smug turtle stare: a confident smirk moment |
 | `stickers/deal_with_it_glasses.png` | Smug "I did it" freeze (deal_with_it event) |
 
+## Thumbnail emoji (thumbnails only: never as pop-ups or stickers in videos)
+| Asset | The moment it's for |
+|---|---|
+| `USER_ADDED/emoji/emoji_loudly-crying-hand-over-mouth.png` | 😭 with a hand over the mouth: laughing until crying, or someone who can't keep a straight face (trying and failing to hold in a laugh, "I can't" after something too funny). Not for real sadness or a loss (use the plain 😭 or Crying Jordan for an L). Studio library id `emoji-loudly-crying-hand-over-mouth`. Owner's upload 2026-12-11; 975x975 transparent PNG, so it stays sharp at thumbnail size. Third-party artwork, source unknown: rights unverified, so keep it off campaigns that ban third-party graphics or emoji, and don't use it when a creator or sponsor is the butt of the joke. |
+
 ## Fonts
 - `fonts/letters/A.png … Z.png` + `sym_<code>.png`: the owner's A–Z sheet and symbol pack cut glyph by glyph (glow
   removed; digits and symbols get the letters' outline and drop). Default subtitles.
