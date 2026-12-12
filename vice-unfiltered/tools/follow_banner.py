@@ -4,12 +4,14 @@
 Usage:
   python3 -I tools/follow_banner.py png  <style> "<streamer>" out.png
   python3 -I tools/follow_banner.py apply <style> "<streamer>" in.mp4 out.mp4 --start <s> [--mode none|clone|static]
-        [--ext 1.5] [--y 0.2] [--no-sound] [--static-db -18]
+        [--ext 1.5] [--y 0.2] [--sting 1|2|3] [--hit 0.40] [--no-sound] [--static-db -18]
   The banner must start after the last subtitle line ends (owner: one text at a time).
 
 Styles: sticker (black tilted card, pink shadow), pill (white rounded pill), tag (yellow block).
 The banner pops in (0.22 s), holds, and fades out on the last frame. It sits in the top third so it
-never covers subtitles (y 0.8). With --sound a soft, short pop (about -26 dBFS) plays under it.
+never covers subtitles (y 0.8). Sound (owner rule 2026-12-12): the banner sting from tools/banner_sting.py,
+a swoosh on the pop-in, then a mouse click and a glass ding (--sting picks the variant, rotate it across a
+batch; --hit moves the click into a pause when speech runs under the banner; --no-sound for none).
 The source export is never overwritten: write to a new version name.
 """
 import os
@@ -84,7 +86,7 @@ def probe(p):
     n, d = fr.split("/"); return dur, float(n) / float(d), "codec_type=audio" in o
 
 
-def apply(style, name, src, dst, start=None, mode="none", ext=1.5, y=0.2, sound=True, static_db=-18.0):
+def apply(style, name, src, dst, start=None, mode="none", ext=1.5, y=0.2, sound=True, static_db=-18.0, sting=1, hit=0.40):
     """mode none: banner from `start` to the end. clone: hold the last frame so the banner gets `ext` s.
     static: cut at `start` (where the closing static or the end is) and append `ext` s of synthesized TV static
     (same look as render_clip's), banner over it; the static sound plays 0.35 s then drops under the banner."""
@@ -134,8 +136,11 @@ def apply(style, name, src, dst, start=None, mode="none", ext=1.5, y=0.2, sound=
         pin = 2
     fc += f";[1:v]setpts=PTS+{t0:.4f}/TB[b];[vv][b]overlay=0:0:eof_action=pass,format=yuv420p[v]"
     if sound:
-        cmd += ["-f", "lavfi", "-i", "sine=f=880:d=0.09,afade=t=out:st=0.02:d=0.07,volume=0.06,aformat=channel_layouts=stereo:sample_rates=48000"]
-        fc += f";[{pin}:a]adelay={int(t0 * 1000)}|{int(t0 * 1000)}[p];[aa][p]amix=inputs=2:duration=first:normalize=0,aresample=192000,alimiter=limit=0.7:attack=0.3:release=80:level=false,aresample=48000,afade=t=in:d=0.03[a]"
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import banner_sting
+        args, sfc = banner_sting.inputs_and_filter(t0, sting, pin, hit=hit)
+        cmd += args
+        fc += f";{sfc};[aa][sting]amix=inputs=2:duration=first:normalize=0,aresample=192000,alimiter=limit=0.7:attack=0.3:release=80:level=false,aresample=48000,afade=t=in:d=0.03[a]"
     else:
         fc += ";[aa]aresample=192000,alimiter=limit=0.7:attack=0.3:release=80:level=false,aresample=48000,afade=t=in:d=0.03[a]"
     cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "256k",
@@ -155,5 +160,6 @@ if __name__ == "__main__":
         opt = lambda k, d: float(a[a.index(k) + 1]) if k in a else d
         mode = a[a.index("--mode") + 1] if "--mode" in a else "none"
         t0, end = apply(a[1], a[2], a[3], a[4], start=opt("--start", None), mode=mode, ext=opt("--ext", 1.5),
-                        y=opt("--y", 0.2), sound="--no-sound" not in a, static_db=opt("--static-db", -18.0))
+                        y=opt("--y", 0.2), sound="--no-sound" not in a, static_db=opt("--static-db", -18.0),
+                        sting=int(opt("--sting", 1)), hit=opt("--hit", 0.40))
         print(f"banner {a[1]} {t0:.2f}-{end:.2f}s ({mode}) -> {a[4]}")

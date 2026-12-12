@@ -98,7 +98,7 @@ edges, and re-encoding an upload copy adds blocking. So prevent it before the ed
   moments that are really there and ask the owner for the later timestamp (Steve haircut stream, 2026-12-03).
 
 ## Approved moves (use when a similar moment comes up)
-**Voice effects are part of every first pass (owner, 2026-12-05).** Look at each clip for one line that suits the deep voice (deadpan, anticlimax, "I'm cooked", a big claim) or the high-pitched voice (panic, excitement, a scream, a brag) and use it when it fits. Usually 1, at most 2 per clip. They don't count towards the 3-SFX limit but must not land on the same beat as a sound effect. The words stay exactly as said: an effect changes pitch and speed only, never what someone said. Don't use one on a sponsor's line or to mock a creator.
+**Voice effects are part of every first pass (owner, 2026-12-05).** Look at each clip for one line that suits the deep voice (deadpan, anticlimax, "I'm cooked", a big claim) or the high-pitched voice (panic, excitement, a scream, a brag) and use it when it fits. Usually 1, at most 2 per clip. They don't count towards the 3-SFX limit but must not land on the same beat as a sound effect. The words stay exactly as said: an effect changes pitch and speed only, never what someone said. Don't use one on a sponsor's line or to mock a creator. **Owner, 2026-12-12: make sure high-pitched and deep voices (and pitched SFX) go in wherever they fit;** don't skip them just because a clip is mostly talk. Look for a line that literally matches the effect (Arthur 04: slow deep voice on "And I can slow it down") or a playful line in a story (Lacy 16: high voice on "Saying like troll messages"). Keep the hook fast: avoid slowing the first seconds. Leave one out only with a concrete reason written in the edit notes (Lacy 12: the one fitting line sits on the banner's pop-in, where the banner sting plays).
 
 | Move | When it fits | First approved on |
 |---|---|---|
@@ -126,7 +126,7 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 - A clean tail of 1.5 s or more after the last line: `--mode none` from the line's end.
 - A shorter clean tail: `--mode clone --ext 1.5` (holds the last frame).
 - The last line runs to the final frame: add the static ending (`--mode static`).
-- Sound: a soft pop only when the clip has under 3 SFX (static counts); otherwise `--no-sound`.
+- **Sound: the banner sting on every banner (owner, 2026-12-12).** A swoosh as the pill pops in, then a mouse click (the follow button being pressed) and a glass ding. `follow_banner.py` adds it by default (`--sting 1|2|3`; rotate the variant across a batch so posts don't sound identical); for a finished clip use `tools/banner_sting.py <in> <out> --at <banner start> --variant N` (picture copied, audio re-encoded once). It is part of the banner, so it doesn't count towards the 3-SFX limit, but no voice effect may share its beat. If speech runs on under the banner, move the click and ding into a pause with `--hit <s after banner start>` (Lacy 12: after "And I prepared"; Steve 14: after "Wait, what did he do?"). Sounds: `assets/USER_ADDED/sfx/banner_sting/` (CC0). This replaces the old soft pop.
 - Campaign clips: only if that campaign's guide allows a call to action. ArthurTV 04 was left without it.
 - Use the streamer's usual short name (Steve, Lacy, StableRonaldo). Find the last line's end from the frames, not only the job (render_clip holds the last line to the end).
 

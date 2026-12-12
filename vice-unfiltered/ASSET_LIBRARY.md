@@ -30,6 +30,7 @@ tone: no comedy SFX or meme inserts at all.
 | `USER_ADDED/sfx/really-clean.mp3` | 0.5 s | "Really?" after something ridiculous | ✅ |
 | `USER_ADDED/sfx/really-quack.mp3` | 1.5 s | "Really?" + quack | ✅ |
 | `USER_ADDED/sfx/really-n-quack.mp3` | 1.2 s | "Really, n—QUACK" | ⚠️ no-campaign only |
+| `USER_ADDED/sfx/banner_sting/` (whoosh-fast-medium, swish-medium, zip-in-medium, click-mouse-medium, click-mouse-firm, foley-glass-touch, tone-ding-high; FLAC) | 0.1–0.8 s each | **Follow-banner sting only** (owner, 2026-12-12): swoosh on the banner's pop-in, then mouse click and glass ding. Use through `tools/banner_sting.py` / `follow_banner.py --sting N`, not as loose SFX. SFX Kit by Wyzowl (via npm `@fastmotion/sfx` 0.6.0), CC0 1.0: free for commercial use, no credit; licence text in the folder. | ✅ all campaigns |
 | `USER_ADDED/sfx/surprise-mother-quack.mp3` | 1.6 s | Ambush, jump scare, twist: first frame of the surprise | ✅ clean |
 | `USER_ADDED/sfx/surprise-mf.mp3` | 1.6 s | Same, uncensored | ⚠️ no-campaign only |
 
