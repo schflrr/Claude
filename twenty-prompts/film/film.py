@@ -346,6 +346,18 @@ def onepole(x, c):
     m = len(x); nf = 1 << (m + 4096).bit_length(); w = np.exp(-2j * np.pi * np.fft.rfftfreq(nf))
     return np.fft.irfft(np.fft.rfft(x, nf) * (c / (1 - (1 - c) * w)), nf)[:m]
 
+def tame(y, crest_db=10.0):
+    """Look-ahead peak control on the mix so clicks and taps sit at most crest_db above the programme level."""
+    y = np.stack([onepole(y[:, c], .75) for c in range(2)], 1)  # gentle top-end roll-off (~15 kHz)
+    rms = np.sqrt(np.mean(y ** 2)); thr = rms * 10 ** (crest_db / 20)
+    pk = np.abs(y).max(1).astype(np.float32)
+    k = int(.004 * SR) | 1
+    env = cv2.dilate(pk.reshape(1, -1), np.ones((1, k), np.uint8)).ravel()
+    g = np.minimum(1.0, thr / np.maximum(env, 1e-9)).astype(np.float32)
+    g = cv2.erode(g.reshape(1, -1), np.ones((1, k), np.uint8)).ravel()
+    g = cv2.blur(g.reshape(1, -1), (k, 1)).ravel()
+    return y * g[:, None]
+
 def sound(path):
     n = int(SR * DUR); L = np.zeros(n); R = np.zeros(n); r = np.random.default_rng(21); tt = np.arange(n) / SR
     def add(sig, at, pan=0.0, g=1.0):
@@ -437,6 +449,7 @@ def sound(path):
     m = min(len(o), int(30.5 * SR)); ref = np.sqrt(np.mean(y[int(31 * SR):int(35 * SR)] ** 2)) + 1e-9; og = ref / (np.sqrt(np.mean(o[int(25 * SR):int(29 * SR)] ** 2)) + 1e-9)
     fade = np.clip((np.arange(m) / SR - 29.6) / .8, 0, 1)[:, None]
     y[:m] = y[:m] * fade + o[:m] * og * (1 - fade)
+    y = tame(y)
     y /= np.abs(y).max() / .5
     with wave.open(path, "wb") as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype(np.int16).tobytes())
@@ -479,7 +492,7 @@ def main():
     for kind in ("cap", "clean"):
         with open(os.path.join(OUT, ".%s.txt" % kind), "w") as f:
             for k in range(len(edges) - 1): f.write("file '.%s%d.mp4'\n" % (kind, k))
-    af = "loudnorm=I=-16:TP=-3:LRA=11,aresample=192000,alimiter=limit=0.70:level=false,aresample=48000"
+    af = "volume=-1.2dB"  # the mix is already peak-controlled in tame(); a static gain keeps AAC overs away
     jobs = [
         ["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", os.path.join(OUT, ".cap.txt"), "-i", wav, "-map", "0:v", "-map", "1:a",
          "-vf", "scale=3840:2160:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-b:v", "5600k", "-maxrate", "8M", "-bufsize", "12M", "-pix_fmt", "yuv420p",
