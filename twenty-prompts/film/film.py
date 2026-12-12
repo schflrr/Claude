@@ -298,12 +298,12 @@ def hud_state(t):
 # ---------------- picture ----------------
 YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
 VIG = (1 - .22 * (((XX - W / 2) / (W / 2)) ** 2 + ((YY - H / 2) / (H / 2)) ** 2))[..., None].astype(np.float32)
-_open = None
+_open = None; _open_i = 0
 def opening_frame(i):
-    global _open
-    if _open is None: _open = cv2.VideoCapture(OPEN); _open._i = 0
-    if _open._i != i: _open.set(cv2.CAP_PROP_POS_FRAMES, i); _open._i = i
-    ok, fr = _open.read(); _open._i += 1
+    global _open, _open_i
+    if _open is None: _open = cv2.VideoCapture(OPEN); _open_i = 0
+    if _open_i != i: _open.set(cv2.CAP_PROP_POS_FRAMES, i); _open_i = i
+    ok, fr = _open.read(); _open_i += 1
     return cv2.cvtColor(fr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
 
 def picture(i, rng):
@@ -469,11 +469,13 @@ def main():
     if sys.argv[1] == "chunk":
         render_chunk(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])); return
     workers = int(sys.argv[2]) if len(sys.argv) > 2 else 4
-    wav = os.path.join(OUT, "twenty-prompts.wav"); sound(wav); srt(os.path.join(OUT, "twenty-prompts.srt"))
+    wav = os.path.join(OUT, "twenty-prompts.wav")
     edges = [0] + [int(720 + (N - 720) * j / (workers - 1)) for j in range(workers)] if workers > 1 else [0, N]
     edges = sorted(set(edges)); edges[-1] = N
-    procs = [subprocess.Popen([sys.executable, __file__, "chunk", str(k), str(a), str(b)]) for k, (a, b) in enumerate(zip(edges[:-1], edges[1:]))]
-    for p in procs: p.wait()
+    if sys.argv[1] == "render":
+        sound(wav); srt(os.path.join(OUT, "twenty-prompts.srt"))
+        procs = [subprocess.Popen([sys.executable, __file__, "chunk", str(k), str(a), str(b)]) for k, (a, b) in enumerate(zip(edges[:-1], edges[1:]))]
+        for p in procs: p.wait()
     for kind in ("cap", "clean"):
         with open(os.path.join(OUT, ".%s.txt" % kind), "w") as f:
             for k in range(len(edges) - 1): f.write("file '.%s%d.mp4'\n" % (kind, k))
