@@ -6,6 +6,7 @@ captions and the synthesized shop sound are all generated here.
 """
 import os, subprocess, math
 import numpy as np, cv2
+import warps
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -164,7 +165,8 @@ SCR_C4 = QUAD.mean(axis=0) * 2
 def shot01(t):
     """00:00-03:00 wide on the laptop with the taxi rack; 03-07 and 16-19 push into the screen; 11-16 and 28.2-30 over the shoulder."""
     if t < 3.0 or (11.0 <= t < 16.0) or t >= 28.2:
-        base = add_rain(F01, RAIN01, M01, t)
+        fw = warps.f01(t); w1 = warps.warp(F01, fw)
+        base = add_rain(w1, RAIN01, M01, t)
         if t < 3.0:  # snap focus to the taxi, then back to the screen
             w = ramp(t, 0.45, 0.70) * (1 - ramp(t, 1.35, 1.65))
             if w > 0:
@@ -175,7 +177,7 @@ def shot01(t):
                 bl = cv2.GaussianBlur(base, (0, 0), 3.5); k = (back * WINDOW_SOFT)[..., None]; base = base * (1 - k) + bl * k
         else:
             bl = cv2.GaussianBlur(base, (0, 0), 3.5); k = (0.6 * WINDOW_SOFT)[..., None]; base = base * (1 - k) + bl * k
-        big = F01_4K + cv2.resize(base - F01, (W * 2, H * 2), interpolation=cv2.INTER_LINEAR)  # keep 4K detail, add only the changes
+        big = warps.warp4k(F01_4K, fw) + cv2.resize(base - w1, (W * 2, H * 2), interpolation=cv2.INTER_LINEAR)  # keep 4K detail, add only the changes
         big = put_screen(big, t, 2)
         if t < 3.0: return view4k(big, 1.0, W, H)
         return view4k(big, 1.28, 1500, 1010)  # over-the-shoulder framing
@@ -188,12 +190,12 @@ def shot01(t):
     return out
 
 def shot01a(t):
-    img = add_rain(F01A, RAIN01A, M01A, t, 0.4)
+    img = add_rain(warps.warp(F01A, warps.f01a(t, F01A)), RAIN01A, M01A, t, 0.4)
     img = img * (1 + 0.025 * math.sin(t * 9.0) * math.sin(t * 2.3))
     return shake(img, t, 1.2, 0.7)
 
 def shot02(t):
-    img = add_rain(F02, RAIN02, M02, t)
+    img = add_rain(warps.warp(F02, warps.f02(t)), RAIN02, M02, t)
     fl = 1 + (0.035 if (int(t * 24) % 37 in (0, 1)) else 0)  # fluorescent tube
     img = img.copy(); img[:120, 1300:] *= fl
     return shake(img, t, 1.0, 1.9)
@@ -365,7 +367,7 @@ def sound(path):
 def main():
     out = HERE; wav = os.path.join(out, "opening-30s.wav"); sound(wav); srt(os.path.join(out, "opening-30s.srt"))
     enc = lambda p: subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-",
-                                      "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-r", str(FPS), p], stdin=subprocess.PIPE)
+                                      "-c:v", "libx264", "-preset", "slow", "-b:v", "9M", "-maxrate", "12M", "-bufsize", "18M", "-pix_fmt", "yuv420p", "-r", str(FPS), p], stdin=subprocess.PIPE)
     cap_p, clean_p = os.path.join(out, ".cap.mp4"), os.path.join(out, ".clean.mp4")
     pc, pt = enc(cap_p), enc(clean_p)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
@@ -382,7 +384,7 @@ def main():
         pc.stdin.write((img * 255).astype(np.uint8).tobytes())
         if i % 48 == 0: print("frame", i, flush=True)
     for p in (pc, pt): p.stdin.close(); p.wait()
-    af = "loudnorm=I=-16:TP=-2:LRA=11,aresample=192000,alimiter=limit=0.79:level=false,aresample=48000"
+    af = "loudnorm=I=-15:TP=-3:LRA=11,aresample=192000,alimiter=limit=0.70:level=false,aresample=48000"
     for src, dst in ((cap_p, "opening-30s.mp4"), (clean_p, "opening-30s-textless.mp4")):
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", af, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", os.path.join(out, dst)], check=True)
         os.remove(src)
