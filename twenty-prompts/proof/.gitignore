@@ -1,0 +1,4 @@
+*.wav
+.cap.mp4
+.clean.mp4
+__pycache__/
