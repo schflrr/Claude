@@ -194,8 +194,22 @@ def shot01a(t):
     img = img * (1 + 0.025 * math.sin(t * 9.0) * math.sin(t * 2.3))
     return shake(img, t, 1.2, 0.7)
 
+LP02 = os.path.join(HERE, "lp", "02-grin-drop.mp4")  # LivePortrait take: Maya's grin drops (frame 02)
+_lp = None
+def lp02(t):
+    global _lp
+    if _lp is None:
+        cap = cv2.VideoCapture(LP02); _lp = []
+        while True:
+            ok, fr = cap.read()
+            if not ok: break
+            _lp.append(cv2.resize(fr, (W, H), interpolation=cv2.INTER_AREA) if fr.shape[:2] != (H, W) else fr)
+    k = min(len(_lp) - 1, 26 + int((t - 19.0) * (len(_lp) - 27) / 2.0))
+    return cv2.cvtColor(_lp[k], cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+
 def shot02(t):
-    img = add_rain(warps.warp(F02, warps.f02(t)), RAIN02, M02, t)
+    if os.path.exists(LP02): img = add_rain(warps.warp(lp02(t), warps.f02(t, blink=False)), RAIN02, M02, t)
+    else: img = add_rain(warps.warp(F02, warps.f02(t)), RAIN02, M02, t)
     fl = 1 + (0.035 if (int(t * 24) % 37 in (0, 1)) else 0)  # fluorescent tube
     img = img.copy(); img[:120, 1300:] *= fl
     return shake(img, t, 1.0, 1.9)

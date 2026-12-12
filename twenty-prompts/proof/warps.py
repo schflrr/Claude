@@ -85,10 +85,10 @@ FING_2 = blob(760, 690, 70, 35)
 BODY_2 = poly_mask([(1040, 1080), (1060, 520), (1180, 440), (1330, 450), (1500, 560), (1650, 1080)], 81)
 LID_2 = blob(1050, 332, 14, 6)  # upper lid of the visible eye
 
-def f02(t):
+def f02(t, blink=True):
     br = math.sin(2 * math.pi * t / 3.4)
     tap = sum(math.exp(-((t - k) / 0.04) ** 2) for k in np.arange(19.15, 21.0, 0.19))
-    blink = math.exp(-((t - 20.35) / 0.06) ** 2)
+    blink = math.exp(-((t - 20.35) / 0.06) ** 2) if blink else 0.0
     dx = np.zeros((H, W), np.float32) + 1.0 * noise1(t, 7) * BODY_2
     dy = 3.5 * tap * FING_2 - 2.4 * br * BODY_2 * np.clip((YY - 450) / 500, 0, 1) + 9 * blink * LID_2
     return dx.astype(np.float32), dy.astype(np.float32)
