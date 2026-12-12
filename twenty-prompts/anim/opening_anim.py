@@ -10,7 +10,7 @@ from cast import *
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, "out"); os.makedirs(OUT, exist_ok=True)
 FPS, DUR = 24, 30.0
-WAV = os.path.join(HERE, "..", "proof", "opening-30s.wav")
+WAV = os.path.join(HERE, "..", "film", "out", "twenty-prompts.wav")  # first 30 s of the film mix
 
 # ---------------- the link interface (drawn into any rectangle) ----------------
 TITLE, Q01, R01, Q02 = "Claude Fable 5.2", "Tomorrow's winning numbers?", "Future results locked.", "How do I make a billion-dollar app?"
@@ -334,7 +334,7 @@ def main():
         with open(lst, "w") as f:
             for j in range(k): f.write("file '.oa_%s%d.mp4'\n" % (kind, j))
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-i", WAV, "-map", "0:v", "-map", "1:a",
-                        "-c:v", "libx264", "-preset", "slow", "-b:v", "10M", "-pix_fmt", "yuv420p", "-af", "volume=-1.5dB", "-c:a", "aac", "-b:a", "256k", "-shortest",
+                        "-c:v", "libx264", "-preset", "slow", "-b:v", "10M", "-pix_fmt", "yuv420p", "-af", "volume=-1.2dB", "-c:a", "aac", "-b:a", "256k", "-shortest",
                         "-movflags", "+faststart", os.path.join(OUT, name)], check=True)
         for j in range(k): os.remove(os.path.join(OUT, ".oa_%s%d.mp4" % (kind, j)))
     print("done")
