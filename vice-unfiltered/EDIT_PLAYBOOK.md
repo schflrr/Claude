@@ -186,6 +186,13 @@ Limits: about 3 SFX per clip, varied across a batch. No emoji sticker pops.
 - **This typography is for subtitles and in-video captions only. Thumbnails do not copy it:** each thumbnail keeps its
   own style's typography (Comic Chaos, Dark Mystery, Reaction Split) and rotates across a batch.
 - Subtitles: key lines only, verified by two transcription models; skip any line they disagree on.
+- **Re-checking subtitles on a finished file (full QC, 2026-12-12):** run the models on the source audio, not the final
+  mix, wherever an SFX or voice effect sits on the words. Arthur 04's FAHHH made all three models hear "That *was*
+  literally it" on the export, but on the clean source all three agree with the subtitle's "That is". A word the models
+  still miss on clean audio is a real flag: show it to the owner with the timestamp to listen to (CaseOh 03: "It is over",
+  "my job is gone").
+- `tools/slow_voice.py` uses two-pass loudnorm and copies the AAC audio in its final mux step (single-pass loudnorm put
+  CaseOh 04 V3 at +3.0 dBTP from a transient in the first 15 ms of a quiet opening).
 - Check every first pass at phone size: no duplicate text (our subtitle + the stream's own text), no awkward crops, audio
   hits on the right frame, the last frame is the intended one (exact base end, no flash).
 
